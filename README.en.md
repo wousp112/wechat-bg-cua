@@ -4,7 +4,7 @@
 
 ### Bug reports and pull requests are welcome
 
-Drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats and read messages from screenshots, without taking the foreground, moving your mouse, or running a VM. To read chat history, bring WeChat to the front and scroll.
+Drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats and read messages from screenshots, without taking the foreground, moving your mouse, or running a VM. To read chat history, WeChat comes to the front for about 0.3 s and the previous app is restored.
 
 **Cua Driver**:
 [Get it here](https://github.com/trycua/cua)
@@ -18,7 +18,7 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 |   OS   | [![macOS](https://img.shields.io/badge/macOS-27-white?logo=apple&logoColor=white)](https://www.apple.com/macos/) |
 | WeChat | [![Wechat](https://img.shields.io/badge/WeChat-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
 | Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
-| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **(only for the experimental script; needs pyobjc)** |
+| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **(only for `wx_scroll.py`; needs pyobjc)** |
 
 ## What it can do
 
@@ -26,7 +26,7 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 | :--- | :--- | :--- |
 | Open a chat | ✅ Background | Real pointer on row A, background click on row B opens B: WeChat uses the event's coordinates, not the real pointer |
 | Read messages | ✅ Screenshot | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
-| Scroll chat history | ✅ Foreground | With WeChat in front and the real pointer over the chat, `scroll` works; with WeChat in the background, the same events do nothing |
+| Scroll chat history | ✅ Brief foreground | With WeChat in the background, wheel events do nothing even with the real pointer over the chat; with WeChat in front, they scroll even with the pointer in a far corner. Foreground is the key, not the pointer |
 | Type | ⚠️ Current chat only | After a background click on the search box, typed text went into the open chat's input box |
 
 ## Get wechat-bg-cua
@@ -64,11 +64,19 @@ run_steps({
 // The driver replies "effect not verified". Check the returned screenshot; click again if the chat did not open
 ```
 
-**Scroll chat history**: bring WeChat to the front, rest the real pointer over the chat, then scroll:
+**Scroll chat history**: `delivery_mode: "foreground"` keeps WeChat in front for about 0.3 s, then restores the previous app; the real pointer does not move:
 
 ```js
-scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 3})
+scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 5, delivery_mode: "foreground"})
 ```
+
+Without Cua Driver, use the script (x, y is a screen point in the chat area, in points; positive shows older messages):
+
+```shell
+python3 scripts/wx_scroll.py 1116 262 5
+```
+
+The script keeps WeChat in front for about 1.5 s; the real pointer jumps to (x, y) and is put back.
 
 ## How it works
 
@@ -80,9 +88,11 @@ scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 3}
 
 Tencent's WorkBuddy computer-use plugin (MIT licensed) does the same kind of thing; its log calls it "FS bare delivery": `SLPSSetFrontProcessWithOptions` + `CGEventPostToPid`, with the target pid and window number written into the event.
 
-**Why scrolling needs the foreground.** After a background click makes the window active, the same wheel events still do nothing; with WeChat in front and the real pointer over the chat, they scroll. WeChat is stricter about wheel events than about clicks.
+**Why scrolling needs the foreground.** WeChat handles wheel events only while it is the frontmost app. Making its window believe it is active, as the background click does, is not enough.
 
-WorkBuddy has a separate "phased scroll" for WeChat (trackpad-style: began, changed, ended). `scripts/phased_scroll.py` follows its disassembly; so far it does not scroll even in the foreground, see the [experiment log](docs/FINDINGS.md).
+The delivery route matters too: with WeChat in front, wheel events posted to its process (`CGEventPostToPid`) do nothing, while wheel events posted to the session event stream (`kCGSessionEventTap`) with a location scroll. Cua Driver's `scroll` in foreground mode also works.
+
+WorkBuddy's scroll tool calls itself "background only" and picks per app between setting an AX value, per-process delivery and phased scrolling. But in its 30 November session, every scroll that provably worked came right after it ran `open -b com.tencent.xinWeChat` to bring WeChat to the front.
 
 **Why typing goes to the current chat.** Likely cause: every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
 
@@ -93,9 +103,9 @@ The other approach puts WeChat inside a macOS VM (Tart) and lets the agent take 
 | | Host (this repo) | VM + VNC |
 | :--- | :--- | :--- |
 | Resources | Nothing extra | A VM (the source uses 4 cores / 8 GB) |
-| Disruption | Clicks and reading do not take the foreground or move the mouse; scrolling needs the foreground | Fully isolated; the host is untouched |
+| Disruption | Clicks and reading do not take the foreground or move the mouse; scrolling puts WeChat in front for about 0.3 s | Fully isolated; the host is untouched |
 | Login | Your everyday WeChat | One account, one desktop login: signing in inside the VM logs the host out |
-| Scrolling | Works in the foreground | Works but slowly: the source says one notch is about 1 px |
+| Scrolling | Brief foreground, 5 notches at a time | Works but slowly: the source says one notch is about 1 px |
 | Typing | Current chat only | Pastes Chinese from the clipboard |
 
 To read messages and open chats, the host is lighter: no extra VM, no second login. To fully isolate your everyday WeChat, use a VM.
@@ -103,13 +113,13 @@ To read messages and open chats, the host is lighter: no extra VM, no second log
 ## FAQ
 
 **Q: Can it read chat history?**
-A: Yes, scroll in the foreground; see [Examples](#examples). To jump to the latest messages you can also background-click the "N new messages" button, or reopen the chat to return to the bottom.
+A: Yes; see [Examples](#examples). To jump to the latest messages you can also background-click the "N new messages" button, or reopen the chat to return to the bottom.
 
 **Q: Can it auto-reply or mass-message?**
 A: Not recommended. Background typing goes into the current chat, and one extra Return sends it. To send a message, confirm the chat from a screenshot and let a human press Send.
 
-**Q: `phased_scroll.py` does nothing?**
-A: First make sure the terminal or IDE that launches it has Accessibility permission; otherwise macOS silently drops the events (the script checks this). If it still does nothing, that is an open problem; PRs welcome.
+**Q: `wx_scroll.py` does nothing?**
+A: The terminal or IDE that launches it needs Accessibility permission, or macOS silently drops the events; the script checks this first. Also make sure (x, y) is inside the WeChat window and no other window covers that point once WeChat is in front.
 
 **Q: Does it work with WeChat for Windows?**
 A: No. This repo targets WeChat for Mac 4.1.8 only.

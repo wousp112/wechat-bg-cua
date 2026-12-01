@@ -4,7 +4,7 @@
 
 ### 欢迎指出bug，欢迎pull requests
 
-用 [Cua Driver](https://github.com/trycua/cua) 在**宿主机后台**操控 Mac 微信：点开会话、截图读消息，不抢前台、不动鼠标、不用虚拟机。翻聊天记录时把微信切到前台再滚。
+用 [Cua Driver](https://github.com/trycua/cua) 在**宿主机后台**操控 Mac 微信：点开会话、截图读消息，不抢前台、不动鼠标、不用虚拟机。翻聊天记录时让微信在前台停约 0.3 秒，滚完自动切回。
 
 **Cua Driver 下载**：
 [点击前往](https://github.com/trycua/cua)
@@ -18,7 +18,7 @@
 |   OS   | [![macOS](https://img.shields.io/badge/macOS-27-white?logo=apple&logoColor=white)](https://www.apple.com/macos/) |
 |  微信  | [![Wechat](https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
 | Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
-| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **（只有实验脚本需要，要装 pyobjc）** |
+| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **（只有 `wx_scroll.py` 需要，要装 pyobjc）** |
 
 ## 能做什么
 
@@ -26,7 +26,7 @@
 | :--- | :--- | :--- |
 | 点开会话 | ✅ 后台 | 真鼠标停在 A 行，后台点 B 行，打开的是 B：微信认事件坐标，不认真鼠标 |
 | 读消息 | ✅ 截图 | 微信 4.x 是 Qt 写的，辅助功能树里没有聊天内容 |
-| 翻聊天记录 | ✅ 前台 | 微信在前台、真鼠标在聊天区时，`scroll` 能滚；微信在后台时，同样的事件不动 |
+| 翻聊天记录 | ✅ 短暂切前台 | 微信不在前台时，真鼠标停在聊天区也滚不动；微信在前台时，真鼠标远在屏幕角落也能滚。关键是前台，不是鼠标 |
 | 打字 | ⚠️ 只进当前会话 | 后台点了搜索框再打字，字进了当前会话的输入框 |
 
 ## 获取wechat-bg-cua
@@ -64,11 +64,19 @@ run_steps({
 // 驱动会回「effect not verified」。看返回的截图，没打开就再点一次
 ```
 
-**翻聊天记录**：微信切到前台，真鼠标放在聊天区，再滚：
+**翻聊天记录**：`delivery_mode: "foreground"` 让微信在前台停约 0.3 秒，滚完切回原来的程序，真鼠标不动：
 
 ```js
-scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 3})
+scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 5, delivery_mode: "foreground"})
 ```
+
+不用 Cua Driver 时，用脚本（x、y 是聊天区里的屏幕坐标，单位是点；正数看更早的消息）：
+
+```shell
+python3 scripts/wx_scroll.py 1116 262 5
+```
+
+脚本切前台约 1.5 秒，真鼠标会跳到 (x, y) 再放回原处。
 
 ## 原理
 
@@ -80,9 +88,11 @@ scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 3}
 
 腾讯 WorkBuddy 的电脑操控插件（MIT 协议）是同一类做法，日志里叫「FS 裸投递」：`SLPSSetFrontProcessWithOptions` + `CGEventPostToPid`，事件里写目标 pid 和窗口号。
 
-**滚动为什么要前台。** 后台点击让窗口变活动之后，同样的滚轮事件仍然不动；微信在前台、真鼠标在聊天区时就能滚。微信对滚轮的要求比点击严。
+**滚动为什么要前台。** 微信只在自己是前台程序时处理滚轮。后台点击让窗口「以为自己是活动窗口」也不够。
 
-WorkBuddy 给微信单独做了「分阶段滚动」（像触控板那样分开始、进行、结束三段）。`scripts/phased_scroll.py` 照它的反汇编写成，目前连前台都滚不动，见[实验记录](docs/FINDINGS.md)。
+投递方式也有讲究：微信在前台时，按进程投递的滚轮（`CGEventPostToPid`）不起作用，发到会话事件流（`kCGSessionEventTap`）并带上坐标的滚轮能滚。Cua Driver 的 `scroll` 在前台模式下也能滚。
+
+WorkBuddy 的滚动工具自称「纯后台」，内部按 App 选择改 AX 值、按进程投递或分阶段滚动。但它 11 月 30 日的会话里，每次能证明生效的滚动之前，它都先用 `open -b com.tencent.xinWeChat` 把微信切到了前台。
 
 **打字为什么进当前会话。** 推测：每次后台动作都让窗口重新变活动，微信窗口一变活动，就把焦点还给当前会话的输入框。所以后台打字只在「当前打开的就是目标会话」时可用。
 
@@ -93,9 +103,9 @@ WorkBuddy 给微信单独做了「分阶段滚动」（像触控板那样分开�
 | | 宿主机（本仓库） | 虚拟机 + VNC |
 | :--- | :--- | :--- |
 | 资源 | 不额外占用 | 一台虚拟机（原文 4 核 / 8 GB） |
-| 打扰 | 点击、读消息不抢前台、不动鼠标；滚动要切前台 | 完全隔离，宿主机不受影响 |
+| 打扰 | 点击、读消息不抢前台、不动鼠标；滚动时微信在前台约 0.3 秒 | 完全隔离，宿主机不受影响 |
 | 登录 | 用你平时那个微信 | 同一个号只能一处桌面登录，虚拟机里登录会把宿主机上的挤下线 |
-| 滚动 | 前台能滚 | 能滚但慢：原文说一格约 1 像素 |
+| 滚动 | 短暂切前台，一次 5 格 | 能滚但慢：原文说一格约 1 像素 |
 | 打字 | 只进当前会话 | 剪贴板粘贴中文 |
 
 看消息、点开会话，宿主机更轻：不另开虚拟机，不换登录设备。要和日常微信完全隔离，用虚拟机。
@@ -103,13 +113,13 @@ WorkBuddy 给微信单独做了「分阶段滚动」（像触控板那样分开�
 ## 常见问题
 
 **Q：能翻聊天记录吗？**
-A：能，在前台滚，见[示例](#示例)。看最新消息也可以后台点「N 条新消息」按钮，或重新点开会话回到底部。
+A：能，见[示例](#示例)。看最新消息也可以后台点「N 条新消息」按钮，或重新点开会话回到底部。
 
 **Q：能自动回复、群发吗？**
 A：不建议。后台打字只进当前会话，多一个回车就会发出去。要发消息，先截图确认会话，再由人按发送。
 
-**Q：`phased_scroll.py` 跑了没反应？**
-A：先确认启动它的终端或 IDE 有「辅助功能」权限，否则系统会静默丢掉事件（脚本会先检查）。有权限也不动，是未解决问题，欢迎 PR。
+**Q：`wx_scroll.py` 跑了没反应？**
+A：启动它的终端或 IDE 要有「辅助功能」权限，否则系统会静默丢掉事件，脚本会先检查。还要确认 (x, y) 在微信窗口里，并且微信切到前台后，那个点上没有别的窗口挡着。
 
 **Q：Windows 微信能用吗？**
 A：不能。本仓库只针对 Mac 微信 4.1.8。

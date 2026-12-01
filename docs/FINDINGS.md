@@ -1,6 +1,6 @@
 # 实验记录（脱敏）/ Experiment log (sanitized)
 
-所有测试都在作者本人的真实微信账号上进行，只做无害操作：点已有会话、截图、滚动。会话名、联系人和截图都已去掉。时间是本地时间。
+所有测试都在作者本人的真实微信账号上进行，只做无害操作：点已有会话、截图、滚动、在搜索框里点一下。会话名、联系人和截图都已去掉。时间是本地时间。
 
 Every test ran on the author's own WeChat account and used only harmless actions: opening existing chats, screenshots, scrolling. Chat names, contacts and screenshots are removed. Times are local.
 
@@ -21,22 +21,28 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 
 第 1、2 次失败的原因没有查清。/ The cause of misses 1–2 is unresolved.
 
-## 2. 后台滚动 / Background scroll
+## 2. 滚动 / Scrolling
 
 | # | 方式 / Method | 结果 / Result |
 |---|---|---|
 | 1 | Cua Driver `scroll`，background，聊天区上滚 3 格 / up × 3 in chat area | 不动 / No movement |
 | 2 | 先后台点已选中的行（窗口变活动），再同样滚动 / Background click on the selected row first (window becomes active), then the same scroll | 窗口变活动，聊天区仍不动 → 排除「窗口没激活」 / Window active, still no movement → rules out "window not active" |
-| 3 | `scripts/phased_scroll.py`，无权限 / without permission | 不算数：系统丢掉了事件 / Void: macOS dropped the events |
-| 4 | `scripts/phased_scroll.py`，有权限，窗口活动 / with permission, window active | 不动 / No movement |
-| 5 | `scripts/phased_scroll.py`，微信在前台，真鼠标在聊天区 / WeChat in front, real pointer over chat | 不动：脚本 bug 或微信不认这种事件，未分开 / No movement: script bug or WeChat rejects these events, not separated |
+| 3 | 分阶段滚动脚本（照 WorkBuddy 反汇编写，已删除）/ phased-scroll script (from WorkBuddy's disassembly, removed)，无权限 / without permission | 不算数：系统丢掉了事件 / Void: macOS dropped the events |
+| 4 | 分阶段滚动脚本（照 WorkBuddy 反汇编写，已删除）/ phased-scroll script (from WorkBuddy's disassembly, removed)，有权限，窗口活动 / with permission, window active | 不动 / No movement |
+| 5 | 分阶段滚动脚本（照 WorkBuddy 反汇编写，已删除）/ phased-scroll script (from WorkBuddy's disassembly, removed)，微信在前台，真鼠标在聊天区 / WeChat in front, real pointer over chat | 不动：脚本 bug 或微信不认这种事件，未分开 / No movement: script bug or WeChat rejects these events, not separated |
 | 6 | Cua Driver `scroll`，同上状态 / same state | 滚动了 / Scrolled |
+| 7 | 微信在后台，真鼠标停在聊天区（被别的窗口盖着），Cua `scroll` background / WeChat in background, real pointer over the chat (covered by another window) | 不动 / No movement |
+| 8 | 微信在前台，真鼠标在屏幕左下角，Cua `scroll` background / WeChat in front, real pointer in the bottom-left corner | 滚动了 → 关键是前台，不是鼠标 / Scrolled → foreground is the key, not the pointer |
+| 9 | 微信在后台，Cua `scroll` `delivery_mode:"foreground"` | 滚动了；微信在前台 0.31 秒后切回，真鼠标没动 / Scrolled; WeChat in front for 0.31 s, then restored; pointer did not move |
+| 10 | `wx_scroll.py`：切前台 + `CGEventPostToPid` / activate + per-pid wheel | 不动 / No movement |
+| 11 | `wx_scroll.py`：切前台 + `kCGSessionEventTap` 带坐标 / activate + session-tap wheel with location | 滚动了；真鼠标跳到坐标点，脚本再放回 / Scrolled; the pointer jumps to the point and the script puts it back |
 
 ## 3. 后台打字 / Background typing
 
 | # | 方式 / Method | 结果 / Result |
 |---|---|---|
 | 1 | 后台点搜索框（截图显示已获得焦点），再 `type_text` 6 个汉字 / Background click on the search box (focus visible), then `type_text` with 6 CJK characters | 字进了**当前打开的聊天**的输入框，没进搜索框。没按回车，没发送；立即用 6 次退格清空 / Text went into the **open chat's** input box, not the search box. No Return, nothing sent; cleared with 6 backspaces |
+| 2 | 微信在前台时后台点搜索框 / Background click on the search box with WeChat in front | 搜索框有光标，聊天输入框的光标消失；之后没有打字 / Caret in the search box, gone from the chat input; no typing followed |
 
 打字测试到此停止。按进程投递的 12 个键盘事件没有导致掉线，但样本只有一次。
 
