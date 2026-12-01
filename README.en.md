@@ -6,6 +6,8 @@
 
 Drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats and read messages from screenshots, without taking the foreground, moving your mouse, or running a VM. To read chat history, bring WeChat to the front and scroll.
 
+**In the background, only opening chats is confirmed to work.** Scrolling needs the foreground, and typing goes into the current chat's input box. Testing was very limited; see [Notes](#notes).
+
 **Cua Driver**:
 [Get it here](https://github.com/trycua/cua)
 
@@ -24,10 +26,11 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 
 | Capability | Condition | Evidence |
 | :--- | :--- | :--- |
-| Open a chat | ✅ Background | Real pointer on row A, background click on row B opens B: WeChat uses the event's coordinates, not the real pointer |
+| Open a chat | ✅ Background | 4 of 6 landed on the first try (the 2 misses were the earliest); real pointer on row A, background click on row B opens B |
 | Read messages | ✅ Screenshot | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
-| Scroll chat history | ✅ Foreground | With WeChat in front and the real pointer over the chat, `scroll` works; with WeChat in the background, the same events do nothing |
-| Type | ⚠️ Current chat only | After a background click on the search box, typed text went into the open chat's input box |
+| Scroll chat history | ⚠️ Foreground only | With WeChat in the background it does not move (4 tries); with WeChat in front and the real pointer over the chat, `scroll` works (2 tries). Switching the foreground and moving the real pointer is no longer background |
+| Type | ⚠️ Don't | Single test: after a background click on the search box, typed text went into the open chat's input box |
+| Forced logout | 0 during testing | Small sample; not proof of long-term safety |
 
 ## Get wechat-bg-cua
 Terminal:
@@ -84,7 +87,7 @@ Tencent's WorkBuddy computer-use plugin (MIT licensed) does the same kind of thi
 
 WorkBuddy has a separate "phased scroll" for WeChat (trackpad-style: began, changed, ended). `scripts/phased_scroll.py` follows its disassembly; so far it does not scroll even in the foreground, see the [experiment log](docs/FINDINGS.md).
 
-**Why typing goes to the current chat.** Every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
+**Why typing goes to the current chat.** Our guess (unverified): every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. Tested once; do not rely on it.
 
 ## Why you don't need a VM
 
@@ -98,15 +101,18 @@ The other approach puts WeChat inside a macOS VM (Tart) and lets the agent take 
 | Scrolling | Works in the foreground | Works but slowly: the source says one notch is about 1 px |
 | Typing | Current chat only | Pastes Chinese from the clipboard |
 
-To read messages and open chats, the host is lighter: no extra VM, no second login. To fully isolate your everyday WeChat, use a VM.
+To open chats and read the current screen, the host is lighter: no extra VM, no second login. To read history in the background, type, or fully isolate your everyday WeChat, a VM is more complete. Neither approach guarantees you will not be flagged.
 
 ## FAQ
 
 **Q: Can it read chat history?**
-A: Yes, scroll in the foreground; see [Examples](#examples). To jump to the latest messages you can also background-click the "N new messages" button, or reopen the chat to return to the bottom.
+A: Not in the background. Bring WeChat to the front with the real pointer over the chat, then scroll; see [Examples](#examples). To jump to the latest messages you can also background-click the "N new messages" button, or reopen the chat to return to the bottom.
 
 **Q: Can it auto-reply or mass-message?**
-A: Not recommended. Background typing goes into the current chat, and one extra Return sends it. To send a message, confirm the chat from a screenshot and let a human press Send.
+A: Not recommended. Background typing does not land reliably; one extra Return can send text to the wrong person. To send a message, confirm the chat from a screenshot and let a human press Send.
+
+**Q: Will my account get banned?**
+A: We saw no logouts during testing, but the sample is small and proves nothing long-term. Try a secondary account first.
 
 **Q: `phased_scroll.py` does nothing?**
 A: First make sure the terminal or IDE that launches it has Accessibility permission; otherwise macOS silently drops the events (the script checks this). If it still does nothing, that is an open problem; PRs welcome.
@@ -118,7 +124,8 @@ A: No. This repo targets WeChat for Mac 4.1.8 only.
 - **Confirm the current chat before typing.** Do not use background typing for search or navigation, and never let an agent press Return.
 - **Check the screenshot after each click.** The driver does not verify clicks; click again if the chat did not open.
 - **Screenshots contain your chats.** Think before sending them to a cloud model.
-- Tested only on WeChat for Mac 4.1.8; a WeChat update may break this.
+- **Very limited testing.** One Mac, one WeChat version (4.1.8): 6 chat opens, 6 scrolls, 1 typing test. A WeChat update may break this.
+- **Our first two background clicks did nothing, cause unknown.**
 
 ## Contact
 
