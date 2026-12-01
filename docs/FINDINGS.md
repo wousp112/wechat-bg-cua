@@ -36,6 +36,8 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 | 9 | 微信在后台，Cua `scroll` `delivery_mode:"foreground"` | 滚动了；微信在前台 0.31 秒后切回，真鼠标没动 / Scrolled; WeChat in front for 0.31 s, then restored; pointer did not move |
 | 10 | `wx_scroll.py`：切前台 + `CGEventPostToPid` / activate + per-pid wheel | 不动 / No movement |
 | 11 | `wx_scroll.py`：切前台 + `kCGSessionEventTap` 带坐标 / activate + session-tap wheel with location | 滚动了；真鼠标跳到坐标点，脚本再放回 / Scrolled; the pointer jumps to the point and the script puts it back |
+| 12 | 左侧会话列表，Cua `scroll` `delivery_mode:"foreground"`，25 格 / session list, Cua foreground scroll | 不动 / No movement |
+| 13 | 左侧会话列表，`wx_scroll.py` / session list, `wx_scroll.py` | 滚动了，一直滚到列表底部 / Scrolled, down to the end of the list |
 
 ## 3. 后台打字 / Background typing
 
