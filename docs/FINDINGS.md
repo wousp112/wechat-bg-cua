@@ -42,7 +42,7 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 | # | 方式 / Method | 结果 / Result |
 |---|---|---|
 | 1 | 后台点搜索框（截图显示已获得焦点），再 `type_text` 6 个汉字 / Background click on the search box (focus visible), then `type_text` with 6 CJK characters | 字进了**当前打开的聊天**的输入框，没进搜索框。没按回车，没发送；立即用 6 次退格清空 / Text went into the **open chat's** input box, not the search box. No Return, nothing sent; cleared with 6 backspaces |
-| 2 | 微信在前台时后台点搜索框 / Background click on the search box with WeChat in front | 搜索框有光标，聊天输入框的光标消失；之后没有打字 / Caret in the search box, gone from the chat input; no typing followed |
+| 2 | 微信在前台，点搜索框，搜索框有光标，再 `type_text` 6 个汉字 / WeChat in front, click the search box (caret visible there), then `type_text` with 6 CJK characters | 字仍进了当前聊天的输入框。没按回车，没发送；立即用 6 次退格清空，截图确认为空 / Text still went into the open chat's input box. No Return, nothing sent; cleared with 6 backspaces, screenshot confirms empty |
 
 打字测试到此停止。按进程投递的 12 个键盘事件没有导致掉线，但样本只有一次。
 

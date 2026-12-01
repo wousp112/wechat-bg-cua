@@ -27,7 +27,7 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 | Open a chat | ✅ Background | Real pointer on row A, background click on row B opens B: WeChat uses the event's coordinates, not the real pointer |
 | Read messages | ✅ Screenshot | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
 | Scroll chat history | ✅ Brief foreground | With WeChat in the background, wheel events do nothing even with the real pointer over the chat; with WeChat in front, they scroll even with the pointer in a far corner. Foreground is the key, not the pointer |
-| Type | ⚠️ Current chat only | After a background click on the search box, typed text went into the open chat's input box |
+| Type | ⚠️ Current chat only | With WeChat in front and the caret in the search box, `type_text` still went into the open chat's input box; same with WeChat in the background |
 
 ## Get wechat-bg-cua
 Terminal:
@@ -94,7 +94,7 @@ The delivery route matters too: with WeChat in front, wheel events posted to its
 
 WorkBuddy's scroll tool calls itself "background only" and picks per app between setting an AX value, per-process delivery and phased scrolling. But in its 30 November session, every scroll that provably worked came right after it ran `open -b com.tencent.xinWeChat` to bring WeChat to the front.
 
-**Why typing goes to the current chat.** Likely cause: every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
+**Why typing goes to the current chat.** Likely cause: before posting keys to the process, `type_text` makes the window believe it is active, and when the WeChat window becomes active it gives focus back to the current chat's input box. This happens with WeChat in front too. So `type_text` only types into the chat that is open; it cannot be used for search.
 
 ## Why you don't need a VM
 
