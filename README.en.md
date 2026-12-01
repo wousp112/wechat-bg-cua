@@ -84,7 +84,7 @@ Tencent's WorkBuddy computer-use plugin (MIT licensed) does the same kind of thi
 
 WorkBuddy has a separate "phased scroll" for WeChat (trackpad-style: began, changed, ended). `scripts/phased_scroll.py` follows its disassembly; so far it does not scroll even in the foreground, see the [experiment log](docs/FINDINGS.md).
 
-**Why typing goes to the current chat.** Every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
+**Why typing goes to the current chat.** Likely cause: every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
 
 ## Why you don't need a VM
 
