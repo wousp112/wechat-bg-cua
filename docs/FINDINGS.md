@@ -29,7 +29,7 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 | 2 | 先后台点已选中的行（窗口变活动），再同样滚动 / Background click on the selected row first (window becomes active), then the same scroll | 窗口变活动，聊天区仍不动 → 排除「窗口没激活」 / Window active, still no movement → rules out "window not active" |
 | 3 | `scripts/phased_scroll.py`，无权限 / without permission | 不算数：系统丢掉了事件 / Void: macOS dropped the events |
 | 4 | `scripts/phased_scroll.py`，有权限，窗口活动 / with permission, window active | 不动 / No movement |
-| 5 | `scripts/phased_scroll.py`，微信在前台，真鼠标在聊天区 / WeChat in front, real pointer over chat | 不动 → 脚本有缺陷 / No movement → the script is broken |
+| 5 | `scripts/phased_scroll.py`，微信在前台，真鼠标在聊天区 / WeChat in front, real pointer over chat | 不动：脚本 bug 或微信不认这种事件，未分开 / No movement: script bug or WeChat rejects these events, not separated |
 | 6 | Cua Driver `scroll`，同上状态 / same state | 滚动了 / Scrolled |
 
 ## 3. 后台打字 / Background typing
