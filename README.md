@@ -1,110 +1,132 @@
-# wechat-bg-cua
+中文 | [English](README.en.md)
 
-English | [中文](README.zh-CN.md)
+# wechat-bg-cua  （适用 Mac 微信 4.1.8）
 
-Drive the macOS WeChat desktop app **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): click and read via screenshots, without taking the foreground and without moving the real pointer. This repo is a set of tested notes plus a few small scripts, not a finished tool.
+### 欢迎指出bug，欢迎pull requests
 
-> **Status: draft.** Background clicking and reading are verified on a real machine. Background scrolling **does not work yet**. Background typing is **not recommended** (see Known limitations).
+Mac 微信客户端后台操控的实测笔记：用 [Cua Driver](https://github.com/trycua/cua) 在**宿主机后台**点开会话、截图读消息，不抢前台、不动鼠标、不用虚拟机。
 
-## Results at a glance
+**目前确定能用的只有后台点击。** 后台滚动做不到，后台打字会进错输入框，详见[注意事项](#注意事项)。
 
-| Capability | Result | Evidence |
-|---|---|---|
-| Background click (open a chat) | ✅ Works, usually on the first try | 6 background clicks to open chats, 4 landed (the 2 misses were the earliest); 0 logouts overall |
-| Read messages | ✅ Screenshots only | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
-| Background scroll (Cua Driver wheel) | ❌ Ignored by WeChat | No movement, whether or not the window is "active" |
-| Background scroll (phased, trackpad-style) | ❓ Inconclusive | `scripts/phased_scroll.py` fails even with WeChat in front, where Cua Driver succeeds. Either the script has a bug or WeChat rejects these events; not yet separated |
-| Foreground scroll (WeChat in front, real pointer over the chat) | ✅ Cua Driver's scroll works | But that is no longer background |
-| Background typing | ⚠️ Text lands in the **currently open chat's** input box | One test: the search box was clicked, but the text went into the chat input |
-| Forced logout | 0 during testing | Small sample; not proof of long-term safety |
+**Cua Driver 下载**：
+[点击前往](https://github.com/trycua/cua)
 
-Test setup: macOS 27, WeChat for Mac 4.1.8, Cua Driver (shared daemon, called over MCP).
+**文档**：
+[实验记录](docs/FINDINGS.md) |
+[English README](README.en.md)
 
-## How it works
+|  环境  | 版本 |
+| :----: | :--: |
+|   OS   | [![macOS](https://img.shields.io/badge/macOS-27-white?logo=apple&logoColor=white)](https://www.apple.com/macos/) |
+|  微信  | [![Wechat](https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
+| Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
+| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **（只有实验脚本需要，要装 pyobjc）** |
 
-### Why WeChat kicks automation tools out
+## 能做什么
 
-WeChat's main library imports `CGEventTapCreateForPid`, `CGEventGetIntegerValueField` and `proc_pidpath`. So it can tap input events sent to itself, read their fields (one of them is the source process), and look up the source executable's path. Users report that some computer-use agents get WeChat force-quit and logged out, **most often at the moment they type**.
+| 能力 | 结果 | 依据 |
+| :--- | :--- | :--- |
+| 后台点开会话 | ✅ 能用 | 6 次里 4 次一次生效（失败的是最早 2 次），全程 0 次掉线 |
+| 读消息 | ✅ 只能截图 | 微信 4.x 是 Qt 写的，辅助功能树里没有聊天内容 |
+| 后台滚动 | ❌ 做不到 | 微信在后台时滚轮不起作用；在前台、真鼠标在聊天区时才能滚 |
+| 后台打字 | ⚠️ 别用 | 实测字进了「当前打开的聊天」的输入框，没进刚点过的搜索框 |
+| 被踢下线 | 测试期间 0 次 | 样本小，不代表长期安全 |
 
-### What a Cua Driver background click does
+## 获取wechat-bg-cua
+终端：
+```shell
+git clone https://github.com/wousp112/wechat-bg-cua.git
+cd wechat-bg-cua
+```
+每次操作前后看一眼状态：
+```shell
+$ scripts/wx_state.sh
+20:25:14 pid=4242 dumps=6 front=Terminal
+```
+四项依次是时间、微信 pid、崩溃文件数、前台程序。pid 变了或崩溃文件变多，立刻停下。
 
-A Cua Driver background pixel click has two parts:
+## 示例
+> [!NOTE]
+> 需要先装好 Cua Driver，并给它「辅助功能」和「屏幕录制」权限。下面是 Agent 里的 MCP 调用，CLI 参数相同。
 
-1. **Focus without raise.** WeChat is made to believe its window is active, but the window is not brought to the front and keyboard focus is not stolen. You can see it: the traffic-light buttons turn from grey to colored.
-2. **Per-process delivery.** The mouse events are posted straight to WeChat's process (`SLEventPostToPid`), not through the real pointer, so the user's mouse does not move.
+**请先登录 Mac 微信客户端**
 
-Tencent's WorkBuddy computer-use plugin (MIT licensed) uses the same family of techniques; its log calls it "FS bare delivery": `SLPSSetFrontProcessWithOptions` + `CGEventPostToPid`, plus target-pid and window-number fields.
+```js
+// 找到微信主窗口，记下 pid 和 window_id
+list_windows({app: "WeChat"})
 
-We verified that WeChat uses the **coordinates in the event**, not the real pointer position: with the real pointer resting on row A, a background click on row B opened B.
+// 截图读消息（微信的辅助功能树没有聊天内容，只看截图）
+get_window_state({pid: 4242, window_id: 12345, include_accessibility_tree: false})
 
-### Why scrolling is different
+// 后台点开一个会话：x、y 是上一张截图里那一行的像素坐标
+run_steps({
+  pid: 4242, window_id: 12345, delivery_mode: "background",
+  steps: [{tool: "click", args: {x: 300, y: 387}}],
+  observe: {include_screenshot: true, include_accessibility_tree: false}
+})
+// 驱动会回「effect not verified」，属正常。一定看返回的截图确认，没打开就再点一次
+```
 
-Cua Driver's scroll posts plain mouse-wheel events with no phase. With WeChat in the background they are ignored, even right after a background click has made the window active. With WeChat in front and the real pointer over the chat, the same events scroll fine, so the event type alone is not the problem.
+## 原理
 
-WorkBuddy has a separate "phased scroll" path for WeChat (WeChat is the only app on its scroll allow-list). From its binary:
+**微信为什么踢自动化工具。** 微信的主程序库导入了 `CGEventTapCreateForPid`、`CGEventGetIntegerValueField`、`proc_pidpath`。它能监听发给自己的输入事件，读出事件的来源进程，再查出来源程序的路径。社区反馈：有些电脑操控 Agent 操作微信会被强制退出重登，打字那一下最容易触发。
 
-1. Post one mouse-moved event to the process at the target point.
-2. Split the delta into chunks and post pixel-unit wheel events one by one. Field 88 = 1 (continuous), field 99 = phase (1 began for the first chunk, 2 changed after that), field 123 = 0 (no momentum).
-3. Finish with an empty event whose phase is 4 (ended).
+**后台点击为什么能用。** Cua Driver 的后台点击分两步：
+1. 让微信「以为自己是活动窗口」，但不把窗口提到最前（左上角红黄绿按钮会从灰变彩色）。
+2. 把鼠标事件直接投给微信进程，不经过真鼠标，所以你的鼠标不动。
 
-`scripts/phased_scroll.py` is a standalone script following that recipe. **For now it does not scroll WeChat even with WeChat in front, while Cua Driver does in the same state. Two explanations are not yet separated: a bug in the script, or WeChat rejecting continuous phased events.** It differs from Cua Driver in the posting API (`CGEventPostToPid` vs SkyLight's `SLEventPostToPid`) and in the leading mouse-moved event; not yet investigated. In WorkBuddy's own session log, each of its scrolls either came right after it brought WeChat to the foreground or has no screenshot proving it moved anything, so it does not prove background scrolling works either.
+腾讯 WorkBuddy 的电脑操控插件（MIT 协议）也是这一类做法。实测微信认的是事件里的坐标，不是真鼠标位置：真鼠标停在 A 行，后台点 B 行，打开的是 B。
 
-## Why you don't need a virtual machine
+**滚动为什么不行。** 微信在后台时，Cua Driver 的滚轮事件不起作用；先后台点一下让窗口变活动，再滚也一样。微信在前台、真鼠标在聊天区时，同样的事件能滚。关键是「前台」还是「真鼠标位置」，还没分开。
 
-Another approach in the community puts WeChat inside a macOS VM (Tart) and lets the agent drive it over VNC: screenshots, clicks, scrolling, paste ([source](https://github.com/lycfyi/yskills/blob/main/docs/vnc-agent-desktop.md)). Both approaches have trade-offs:
+WorkBuddy 给微信单独做了「分阶段滚动」（像触控板那样分开始、进行、结束三段）。我们照它写了 `scripts/phased_scroll.py`，但它连微信在前台时都滚不动，可能是脚本有 bug，也可能是微信不认这种事件，还没查清。WorkBuddy 自己的记录也没有证明它能在后台滚动微信。
 
-| | Host, background (this repo) | VM + VNC |
-|---|---|---|
-| Resources | Nothing extra | A full VM (the source uses 4 cores / 8 GB; discussion on X puts the first image download at about 25 GB, not stated in the source) |
-| Disruption to the user | Does not take the foreground or move the mouse; you keep using the computer | Fully isolated; the host is untouched |
-| Login | Your everyday WeChat | One account, one desktop login: signing in inside the VM logs the host WeChat out |
-| Click reliability | Usually first try; confirm with a screenshot | The source reports 19 of 20 read-only tasks read correctly |
-| Scrolling | Not possible in the background; works with WeChat in front | Works, but slowly: the source says one wheel notch is about 1 px, so it takes hundreds of notches with pauses |
-| Typing | Lands in the current chat; high risk | The source pastes Chinese from the clipboard; Return only through a send tool that asks a human every time |
-| Detection | WeChat can see the events' source process | (Inference) VM input comes from the screen-sharing service, not an agent process; the source still warns to keep volume low and confirm outgoing messages |
+## 为什么不需要虚拟机
 
-Our take: today the host-background approach can only "open a chat and read the current screen". Reading history needs scrolling, and background scrolling does not work yet. Within that scope it is lighter: no second machine and no second login. To read history, type, or fully isolate your everyday WeChat, a VM is more complete. Neither approach guarantees you will not be flagged.
+另一种做法是把微信放进 macOS 虚拟机（Tart），Agent 通过 VNC 截图、点击、滚动、粘贴来操作（[原文](https://github.com/lycfyi/yskills/blob/main/docs/vnc-agent-desktop.md)）。
 
-## Usage
+| | 宿主机后台（本仓库） | 虚拟机 + VNC |
+| :--- | :--- | :--- |
+| 资源 | 不额外占用 | 一台虚拟机（原文 4 核 / 8 GB；X 上讨论称首次镜像约 25 GB，原文未写） |
+| 打扰 | 不抢前台、不动鼠标，你照常用电脑 | 完全隔离，宿主机不受影响 |
+| 登录 | 用你平时那个微信 | 同一个号只能一处桌面登录，虚拟机里登录会把宿主机上的挤下线 |
+| 点击 | 多数一次生效，需截图确认 | 原文：20 个只读任务读对 19 个 |
+| 滚动 | 后台做不到 | 能用但慢：一格约 1 像素，要几百格分批滚 |
+| 打字 | 会进当前聊天，风险高 | 剪贴板粘贴中文；回车要人确认 |
 
-Prerequisite: Cua Driver installed, with Accessibility and Screen Recording granted. Examples use MCP tool names; the CLI takes the same arguments.
+说实话：宿主机后台目前只能「点开会话 + 读当前这一屏」。在这个范围内它更轻，不用另开虚拟机，也不用换登录设备。要翻历史、要打字、或想和日常微信完全隔离，虚拟机更完整。两种都不能保证不被风控。
 
-1. Find the window: `list_windows({app: "WeChat"})`. Note the `pid` and the main window's `window_id`.
-2. Read messages from a screenshot: `get_window_state({pid, window_id, include_accessibility_tree: false})`. The accessibility tree is empty for chat content.
-3. Open a chat with a background click, using pixel coordinates from that screenshot:
+## 常见问题
 
-   ```json
-   {"tool": "run_steps", "args": {
-     "pid": 4242, "window_id": 12345, "delivery_mode": "background",
-     "steps": [{"tool": "click", "args": {"x": 300, "y": 387}}],
-     "observe": {"include_screenshot": true, "include_accessibility_tree": false}
-   }}
-   ```
+**Q：能自动回复、群发吗？**
+A：不能，也不建议。后台打字的落点不可靠，多一个回车就可能发给错误的人。
 
-   The driver will say "effect not verified". That is expected. **Always check the returned screenshot**, and click again if the chat did not open.
-4. Run `scripts/wx_state.sh` before and after every action. It prints the time, WeChat's pid, the crash-dump count and the frontmost app. If the pid changes or the dump count grows, stop.
+**Q：能翻聊天记录吗？**
+A：后台不行，因为滚不动。只能读当前这一屏；看最新消息可以点「N 条新消息」按钮，或重新点开会话回到底部。
 
-## Known limitations
+**Q：会被封号吗？**
+A：我们测试期间没掉线，但次数很少，不能说明长期安全。先用小号试。
 
-- **Background typing goes to the wrong place.** In our test, a background click on the search box gave it focus (visible in the screenshot), yet the following background typing went into the currently open chat's input box. Our guess: every background action makes the window "active" again, and WeChat hands focus back to the chat input whenever its window becomes active. One extra Return would send the text to the wrong person. **Do not use background typing for search or navigation.**
-- **Background scrolling does not work yet.** With WeChat in the background, Cua Driver's scroll is ignored (clicks work); with WeChat in front and the real pointer over the chat, it scrolls. Whether the key is "frontmost" or "real pointer position" is not yet separated. The phased-scroll script fails even in the foreground for an undetermined reason (script bug or WeChat rejecting it), so it is not evidence either way. Workarounds: click the "N new messages" button to jump to the latest; reopen the chat to return to the bottom. The app that launches the script (terminal or IDE) needs Accessibility permission, or macOS silently drops `CGEventPostToPid`; the script checks this first.
-- **Clicks occasionally do not land.** Our first two background clicks did nothing, for reasons we did not pin down (candidates: window state left by another tool, a changed window position). Always confirm with a screenshot.
-- **Reading is screenshot-only.** For text, run OCR or a vision model yourself. Screenshots contain your private chats; think before sending them to a cloud model.
-- Tested on one machine and one WeChat version (4.1.8). A WeChat update may break this.
+**Q：`phased_scroll.py` 跑了没反应？**
+A：先确认启动它的终端或 IDE 有「辅助功能」权限，否则系统会静默丢掉事件（脚本会先检查）。有权限也不动，就是上面说的未解决问题，欢迎 PR。
 
-## Risks
+**Q：Windows 微信能用吗？**
+A：不能。本仓库只针对 Mac 微信 4.1.8。
 
-- Automating a personal WeChat account may violate WeChat's terms of service, and the account may be restricted or banned. **Use at your own risk.**
-- No logouts during testing does not mean long-term or high-volume use is safe. Do not use this for bulk friend requests, mass messaging or marketing.
-- Never let an agent press Return to send. If a message must be sent, check a screenshot and have a human confirm.
-- Test with a secondary account first.
+## 注意事项
+目前只在一台 Mac、一个微信版本（4.1.8）上测过，测试次数很少，微信更新后可能失效。
 
-## Files
+- **后台打字会进错地方。** 实测：后台点了搜索框（截图显示它已获得焦点），接着后台打字，字却进了当前打开的聊天的输入框。不要用后台打字做搜索或导航，更不要让 Agent 自己按回车。
+- **后台滚动做不到。** 见上文「原理」。
+- **点击偶尔不生效。** 最早两次后台点击没反应，原因没查清。每次都要截图确认。
+- **读消息只能截图。** 截图里是你的聊天内容，发给云端模型前想清楚。
 
-- `scripts/wx_state.sh`: a one-line state snapshot (time, WeChat pid, crash-dump count, frontmost app).
-- `scripts/phased_scroll.py`: background trackpad-style phased scroll (experimental: it fails even in the foreground, cause undetermined; investigation welcome).
-- `docs/FINDINGS.md`: the sanitized experiment log.
+## 交流
 
-## License
+有问题或新发现，欢迎提 [Issue](https://github.com/wousp112/wechat-bg-cua/issues)。
 
-MIT
+## 最后
+如果对您有帮助，希望可以帮忙点个Star，如果您正在研究同样的问题，可以将右上角的 Unwatch 点为 Watching，以便在我更新实验结论后及时收到通知，感谢您的支持！
+
+## 免责声明
+代码仅用于对 macOS 后台输入技术的交流学习使用，禁止用于实际生产项目，请勿用于非法用途和商业用途！自动化操作个人微信可能违反微信服务条款，导致账号被限制或封禁，风险由使用者自行承担。如因此产生任何法律纠纷，均与作者无关！
