@@ -1,110 +1,131 @@
 [中文](README.md) | English
 
-# wechat-bg-cua
+# wechat-bg-cua  (for WeChat for Mac 4.1.8)
 
-Drive the macOS WeChat desktop app **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): click and read via screenshots, without taking the foreground and without moving the real pointer. This repo is a set of tested notes plus a few small scripts, not a finished tool.
+### Bug reports and pull requests are welcome
 
-> **Status: draft.** Background clicking and reading are verified on a real machine. Background scrolling **does not work yet**. Background typing is **not recommended** (see Known limitations).
+Drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats and read messages from screenshots, without taking the foreground, moving your mouse, or running a VM. To read chat history, bring WeChat to the front and scroll.
 
-## Results at a glance
+**Cua Driver**:
+[Get it here](https://github.com/trycua/cua)
 
-| Capability | Result | Evidence |
-|---|---|---|
-| Background click (open a chat) | ✅ Works, usually on the first try | 6 background clicks to open chats, 4 landed (the 2 misses were the earliest); 0 logouts overall |
-| Read messages | ✅ Screenshots only | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
-| Background scroll (Cua Driver wheel) | ❌ Ignored by WeChat | No movement, whether or not the window is "active" |
-| Background scroll (phased, trackpad-style) | ❓ Inconclusive | `scripts/phased_scroll.py` fails even with WeChat in front, where Cua Driver succeeds. Either the script has a bug or WeChat rejects these events; not yet separated |
-| Foreground scroll (WeChat in front, real pointer over the chat) | ✅ Cua Driver's scroll works | But that is no longer background |
-| Background typing | ⚠️ Text lands in the **currently open chat's** input box | One test: the search box was clicked, but the text went into the chat input |
-| Forced logout | 0 during testing | Small sample; not proof of long-term safety |
+**Docs**:
+[Experiment log](docs/FINDINGS.md) |
+[中文 README](README.md)
 
-Test setup: macOS 27, WeChat for Mac 4.1.8, Cua Driver (shared daemon, called over MCP).
+| Environment | Version |
+| :----: | :--: |
+|   OS   | [![macOS](https://img.shields.io/badge/macOS-27-white?logo=apple&logoColor=white)](https://www.apple.com/macos/) |
+| WeChat | [![Wechat](https://img.shields.io/badge/WeChat-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
+| Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
+| Python | [![Python](https://img.shields.io/badge/Python-3.X-blue?logo=python&logoColor=white)](https://www.python.org/) **(only for the experimental script; needs pyobjc)** |
+
+## What it can do
+
+| Capability | Condition | Evidence |
+| :--- | :--- | :--- |
+| Open a chat | ✅ Background | Real pointer on row A, background click on row B opens B: WeChat uses the event's coordinates, not the real pointer |
+| Read messages | ✅ Screenshot | WeChat 4.x is built with Qt; chat content is not in the accessibility tree |
+| Scroll chat history | ✅ Foreground | With WeChat in front and the real pointer over the chat, `scroll` works; with WeChat in the background, the same events do nothing |
+| Type | ⚠️ Current chat only | After a background click on the search box, typed text went into the open chat's input box |
+
+## Get wechat-bg-cua
+Terminal:
+```shell
+git clone https://github.com/wousp112/wechat-bg-cua.git
+cd wechat-bg-cua
+```
+Check state before and after every action:
+```shell
+$ scripts/wx_state.sh
+20:25:14 pid=4242 dumps=6 front=Terminal
+```
+The fields are time, WeChat pid, crash-dump count and frontmost app. If the pid changes or the dump count grows, stop.
+
+## Examples
+> [!NOTE]
+> Install Cua Driver and grant it Accessibility and Screen Recording first. These are MCP calls from an agent; the CLI takes the same arguments.
+
+**Log in to WeChat for Mac first**
+
+```js
+// Find the main window; note pid and window_id
+list_windows({app: "WeChat"})
+
+// Read messages from a screenshot
+get_window_state({pid: 4242, window_id: 12345, include_accessibility_tree: false})
+
+// Open a chat with a background click: x, y are pixel coordinates of the row in the last screenshot
+run_steps({
+  pid: 4242, window_id: 12345, delivery_mode: "background",
+  steps: [{tool: "click", args: {x: 300, y: 387}}],
+  observe: {include_screenshot: true, include_accessibility_tree: false}
+})
+// The driver replies "effect not verified". Check the returned screenshot; click again if the chat did not open
+```
+
+**Scroll chat history**: bring WeChat to the front, rest the real pointer over the chat, then scroll:
+
+```js
+scroll({pid: 4242, window_id: 12345, x: 750, y: 460, direction: "up", amount: 3})
+```
 
 ## How it works
 
-### Why WeChat kicks automation tools out
+**How WeChat detects automation.** WeChat's main library imports `CGEventTapCreateForPid`, `CGEventGetIntegerValueField` and `proc_pidpath`: it can tap input events sent to itself, read each event's source process, and look up that program's path. In community reports, WeChat force-quits computer-use agents and logs them out mostly at the moment they type.
 
-WeChat's main library imports `CGEventTapCreateForPid`, `CGEventGetIntegerValueField` and `proc_pidpath`. So it can tap input events sent to itself, read their fields (one of them is the source process), and look up the source executable's path. Users report that some computer-use agents get WeChat force-quit and logged out, **most often at the moment they type**.
+**How the background click works.** A Cua Driver background click has two parts:
+1. Make WeChat believe its window is active without raising it (the traffic-light buttons turn from grey to colored).
+2. Post the mouse events straight to WeChat's process (`SLEventPostToPid`), not through the real pointer, so your mouse does not move.
 
-### What a Cua Driver background click does
+Tencent's WorkBuddy computer-use plugin (MIT licensed) does the same kind of thing; its log calls it "FS bare delivery": `SLPSSetFrontProcessWithOptions` + `CGEventPostToPid`, with the target pid and window number written into the event.
 
-A Cua Driver background pixel click has two parts:
+**Why scrolling needs the foreground.** After a background click makes the window active, the same wheel events still do nothing; with WeChat in front and the real pointer over the chat, they scroll. WeChat is stricter about wheel events than about clicks.
 
-1. **Focus without raise.** WeChat is made to believe its window is active, but the window is not brought to the front and keyboard focus is not stolen. You can see it: the traffic-light buttons turn from grey to colored.
-2. **Per-process delivery.** The mouse events are posted straight to WeChat's process (`SLEventPostToPid`), not through the real pointer, so the user's mouse does not move.
+WorkBuddy has a separate "phased scroll" for WeChat (trackpad-style: began, changed, ended). `scripts/phased_scroll.py` follows its disassembly; so far it does not scroll even in the foreground, see the [experiment log](docs/FINDINGS.md).
 
-Tencent's WorkBuddy computer-use plugin (MIT licensed) uses the same family of techniques; its log calls it "FS bare delivery": `SLPSSetFrontProcessWithOptions` + `CGEventPostToPid`, plus target-pid and window-number fields.
+**Why typing goes to the current chat.** Every background action makes the window active again, and when the WeChat window becomes active it gives focus back to the current chat's input box. So background typing only works when the open chat is the one you want.
 
-We verified that WeChat uses the **coordinates in the event**, not the real pointer position: with the real pointer resting on row A, a background click on row B opened B.
+## Why you don't need a VM
 
-### Why scrolling is different
+The other approach puts WeChat inside a macOS VM (Tart) and lets the agent take screenshots, click, scroll and paste over VNC ([source](https://github.com/lycfyi/yskills/blob/main/docs/vnc-agent-desktop.md)).
 
-Cua Driver's scroll posts plain mouse-wheel events with no phase. With WeChat in the background they are ignored, even right after a background click has made the window active. With WeChat in front and the real pointer over the chat, the same events scroll fine, so the event type alone is not the problem.
+| | Host (this repo) | VM + VNC |
+| :--- | :--- | :--- |
+| Resources | Nothing extra | A VM (the source uses 4 cores / 8 GB) |
+| Disruption | Clicks and reading do not take the foreground or move the mouse; scrolling needs the foreground | Fully isolated; the host is untouched |
+| Login | Your everyday WeChat | One account, one desktop login: signing in inside the VM logs the host out |
+| Scrolling | Works in the foreground | Works but slowly: the source says one notch is about 1 px |
+| Typing | Current chat only | Pastes Chinese from the clipboard |
 
-WorkBuddy has a separate "phased scroll" path for WeChat (WeChat is the only app on its scroll allow-list). From its binary:
+To read messages and open chats, the host is lighter: no extra VM, no second login. To fully isolate your everyday WeChat, use a VM.
 
-1. Post one mouse-moved event to the process at the target point.
-2. Split the delta into chunks and post pixel-unit wheel events one by one. Field 88 = 1 (continuous), field 99 = phase (1 began for the first chunk, 2 changed after that), field 123 = 0 (no momentum).
-3. Finish with an empty event whose phase is 4 (ended).
+## FAQ
 
-`scripts/phased_scroll.py` is a standalone script following that recipe. **For now it does not scroll WeChat even with WeChat in front, while Cua Driver does in the same state. Two explanations are not yet separated: a bug in the script, or WeChat rejecting continuous phased events.** It differs from Cua Driver in the posting API (`CGEventPostToPid` vs SkyLight's `SLEventPostToPid`) and in the leading mouse-moved event; not yet investigated. In WorkBuddy's own session log, each of its scrolls either came right after it brought WeChat to the foreground or has no screenshot proving it moved anything, so it does not prove background scrolling works either.
+**Q: Can it read chat history?**
+A: Yes, scroll in the foreground; see [Examples](#examples). To jump to the latest messages you can also background-click the "N new messages" button, or reopen the chat to return to the bottom.
 
-## Why you don't need a virtual machine
+**Q: Can it auto-reply or mass-message?**
+A: Not recommended. Background typing goes into the current chat, and one extra Return sends it. To send a message, confirm the chat from a screenshot and let a human press Send.
 
-Another approach in the community puts WeChat inside a macOS VM (Tart) and lets the agent drive it over VNC: screenshots, clicks, scrolling, paste ([source](https://github.com/lycfyi/yskills/blob/main/docs/vnc-agent-desktop.md)). Both approaches have trade-offs:
+**Q: `phased_scroll.py` does nothing?**
+A: First make sure the terminal or IDE that launches it has Accessibility permission; otherwise macOS silently drops the events (the script checks this). If it still does nothing, that is an open problem; PRs welcome.
 
-| | Host, background (this repo) | VM + VNC |
-|---|---|---|
-| Resources | Nothing extra | A full VM (the source uses 4 cores / 8 GB; discussion on X puts the first image download at about 25 GB, not stated in the source) |
-| Disruption to the user | Does not take the foreground or move the mouse; you keep using the computer | Fully isolated; the host is untouched |
-| Login | Your everyday WeChat | One account, one desktop login: signing in inside the VM logs the host WeChat out |
-| Click reliability | Usually first try; confirm with a screenshot | The source reports 19 of 20 read-only tasks read correctly |
-| Scrolling | Not possible in the background; works with WeChat in front | Works, but slowly: the source says one wheel notch is about 1 px, so it takes hundreds of notches with pauses |
-| Typing | Lands in the current chat; high risk | The source pastes Chinese from the clipboard; Return only through a send tool that asks a human every time |
-| Detection | WeChat can see the events' source process | (Inference) VM input comes from the screen-sharing service, not an agent process; the source still warns to keep volume low and confirm outgoing messages |
+**Q: Does it work with WeChat for Windows?**
+A: No. This repo targets WeChat for Mac 4.1.8 only.
 
-Our take: today the host-background approach can only "open a chat and read the current screen". Reading history needs scrolling, and background scrolling does not work yet. Within that scope it is lighter: no second machine and no second login. To read history, type, or fully isolate your everyday WeChat, a VM is more complete. Neither approach guarantees you will not be flagged.
+## Notes
+- **Confirm the current chat before typing.** Do not use background typing for search or navigation, and never let an agent press Return.
+- **Check the screenshot after each click.** The driver does not verify clicks; click again if the chat did not open.
+- **Screenshots contain your chats.** Think before sending them to a cloud model.
+- Tested only on WeChat for Mac 4.1.8; a WeChat update may break this.
 
-## Usage
+## Contact
 
-Prerequisite: Cua Driver installed, with Accessibility and Screen Recording granted. Examples use MCP tool names; the CLI takes the same arguments.
+Questions or new findings: open an [Issue](https://github.com/wousp112/wechat-bg-cua/issues).
 
-1. Find the window: `list_windows({app: "WeChat"})`. Note the `pid` and the main window's `window_id`.
-2. Read messages from a screenshot: `get_window_state({pid, window_id, include_accessibility_tree: false})`. The accessibility tree is empty for chat content.
-3. Open a chat with a background click, using pixel coordinates from that screenshot:
+## Finally
+If this helps you, please give it a Star. If you are researching the same problem, switch Unwatch to Watching (top right) to get notified when the findings are updated. Thank you!
 
-   ```json
-   {"tool": "run_steps", "args": {
-     "pid": 4242, "window_id": 12345, "delivery_mode": "background",
-     "steps": [{"tool": "click", "args": {"x": 300, "y": 387}}],
-     "observe": {"include_screenshot": true, "include_accessibility_tree": false}
-   }}
-   ```
-
-   The driver will say "effect not verified". That is expected. **Always check the returned screenshot**, and click again if the chat did not open.
-4. Run `scripts/wx_state.sh` before and after every action. It prints the time, WeChat's pid, the crash-dump count and the frontmost app. If the pid changes or the dump count grows, stop.
-
-## Known limitations
-
-- **Background typing goes to the wrong place.** In our test, a background click on the search box gave it focus (visible in the screenshot), yet the following background typing went into the currently open chat's input box. Our guess: every background action makes the window "active" again, and WeChat hands focus back to the chat input whenever its window becomes active. One extra Return would send the text to the wrong person. **Do not use background typing for search or navigation.**
-- **Background scrolling does not work yet.** With WeChat in the background, Cua Driver's scroll is ignored (clicks work); with WeChat in front and the real pointer over the chat, it scrolls. Whether the key is "frontmost" or "real pointer position" is not yet separated. The phased-scroll script fails even in the foreground for an undetermined reason (script bug or WeChat rejecting it), so it is not evidence either way. Workarounds: click the "N new messages" button to jump to the latest; reopen the chat to return to the bottom. The app that launches the script (terminal or IDE) needs Accessibility permission, or macOS silently drops `CGEventPostToPid`; the script checks this first.
-- **Clicks occasionally do not land.** Our first two background clicks did nothing, for reasons we did not pin down (candidates: window state left by another tool, a changed window position). Always confirm with a screenshot.
-- **Reading is screenshot-only.** For text, run OCR or a vision model yourself. Screenshots contain your private chats; think before sending them to a cloud model.
-- Tested on one machine and one WeChat version (4.1.8). A WeChat update may break this.
-
-## Risks
-
-- Automating a personal WeChat account may violate WeChat's terms of service, and the account may be restricted or banned. **Use at your own risk.**
-- No logouts during testing does not mean long-term or high-volume use is safe. Do not use this for bulk friend requests, mass messaging or marketing.
-- Never let an agent press Return to send. If a message must be sent, check a screenshot and have a human confirm.
-- Test with a secondary account first.
-
-## Files
-
-- `scripts/wx_state.sh`: a one-line state snapshot (time, WeChat pid, crash-dump count, frontmost app).
-- `scripts/phased_scroll.py`: background trackpad-style phased scroll (experimental: it fails even in the foreground, cause undetermined; investigation welcome).
-- `docs/FINDINGS.md`: the sanitized experiment log.
-
-## License
-
-MIT
+## Disclaimer
+This code is for learning and discussing macOS background input techniques only. Do not use it in production, for illegal purposes or commercially. Automating a personal WeChat account may violate WeChat's terms of service and get the account restricted or banned; you bear the risk. The author is not responsible for any legal disputes arising from its use.
