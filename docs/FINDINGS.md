@@ -23,6 +23,9 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 
 ## 2. 滚动 / Scrolling
 
+> **更正 / Correction (12-01 22:37)：** 微信在后台时常常不重绘，下表 1–8、12 行的「不动」都是看后台截图得出的，不可靠。第 14–15 行在切到前台后核对，后台滚动有效。`wx_scroll.py` 已删除：Cua 的后台滚动就够用。
+> Rows 1–8 and 12 judged "no movement" from background screenshots, which WeChat often does not repaint, so they are unreliable. Rows 14–15 were checked after bringing WeChat forward: background scrolling works. `wx_scroll.py` was removed; Cua's background scroll is enough.
+
 | # | 方式 / Method | 结果 / Result |
 |---|---|---|
 | 1 | Cua Driver `scroll`，background，聊天区上滚 3 格 / up × 3 in chat area | 不动 / No movement |
@@ -38,14 +41,22 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 | 11 | `wx_scroll.py`：切前台 + `kCGSessionEventTap` 带坐标 / activate + session-tap wheel with location | 滚动了；真鼠标跳到坐标点，脚本再放回 / Scrolled; the pointer jumps to the point and the script puts it back |
 | 12 | 左侧会话列表，Cua `scroll` `delivery_mode:"foreground"`，25 格 / session list, Cua foreground scroll | 不动 / No movement |
 | 13 | 左侧会话列表，`wx_scroll.py` / session list, `wx_scroll.py` | 滚动了，一直滚到列表底部 / Scrolled, down to the end of the list |
+| 14 | 文件传输助手，前台是别的程序，Cua `scroll` background 上滚 10 格 / File Transfer chat, another app in front, background scroll up 10 | 后台截图没变；切到前台后看到更早的消息 / Background screenshot unchanged; after bringing WeChat forward, older messages shown |
+| 15 | 同上，下滚 10 格 / same, scroll down 10 | 切到前台后回到原处 / Back where it was after bringing WeChat forward |
 
-## 3. 后台打字 / Background typing
+## 3. 打字 / Typing
 
 | # | 方式 / Method | 结果 / Result |
 |---|---|---|
 | 1 | 后台点搜索框（截图显示已获得焦点），再 `type_text` 6 个汉字 / Background click on the search box (focus visible), then `type_text` with 6 CJK characters | 字进了**当前打开的聊天**的输入框，没进搜索框。没按回车，没发送；立即用 6 次退格清空 / Text went into the **open chat's** input box, not the search box. No Return, nothing sent; cleared with 6 backspaces |
 | 2 | 微信在前台，点搜索框，搜索框有光标，再 `type_text` 6 个汉字 / WeChat in front, click the search box (caret visible there), then `type_text` with 6 CJK characters | 字仍进了当前聊天的输入框。没按回车，没发送；立即用 6 次退格清空，截图确认为空 / Text still went into the open chat's input box. No Return, nothing sent; cleared with 6 backspaces, screenshot confirms empty |
+| 3 | 当前没有打开会话，微信在前台，光标在搜索框，前台键盘（`delivery_mode:"foreground"`）输入 6 个汉字 / No chat open, WeChat in front, caret in the search box, foreground keystrokes | 进了搜索框，结果出现在单独的弹出窗口；后台点结果行打开了会话 / Went into the search box; results in a separate popup window; a background click on the result row opened the chat |
+| 4 | 文件传输助手，微信在前台，后台 `type_text` / File Transfer chat, WeChat in front, background `type_text` | 进了输入框 / Went into the input box |
+| 5 | 文件传输助手，前台是别的程序，后台 `type_text` / another app in front, background `type_text` | 后台截图里输入框是空的；切到前台后字在输入框里 / Background screenshot showed an empty box; the text was there after bringing WeChat forward |
+| 6 | 文件传输助手，前台键盘 / foreground keystrokes | 进了输入框 / Went into the input box |
+| 7 | 文件传输助手，前台是别的程序，后台 `cmd+v` 粘贴 / another app in front, background `cmd+v` | 切到前台后粘贴的字在输入框里 / The pasted text was there after bringing WeChat forward |
 
-打字测试到此停止。按进程投递的 12 个键盘事件没有导致掉线，但样本只有一次。
+每次都没按回车、没发送；做完清空，截图确认输入框为空；剪贴板用完已还原。pid 和崩溃文件数全程不变。
+Return was never pressed and nothing was sent; the box was cleared and checked empty after each test; the clipboard was restored. The pid and crash-dump count never changed.
 
-Typing tests stopped here. The 12 per-process key events did not cause a logout, but this is a single sample.
+
