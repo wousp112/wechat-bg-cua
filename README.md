@@ -4,7 +4,7 @@
 
 ### 欢迎指出bug，欢迎pull requests
 
-用 [Cua Driver](https://github.com/trycua/cua) 在**宿主机后台**操控 Mac 微信：点开会话、翻聊天记录、往当前会话里打字，不抢前台、不动鼠标、不用虚拟机。
+这是一个 Agent Skill：装上后，Claude Code、Codex、Cursor 等 agent 会用 [Cua Driver](https://github.com/trycua/cua) 在**宿主机后台**操控 Mac 微信：点开会话、翻聊天记录、往当前会话里打字，不抢前台、不动鼠标、不用虚拟机。
 
 **Cua Driver 下载**：
 [点击前往](https://github.com/trycua/cua)
@@ -19,6 +19,25 @@
 |  微信  | [![Wechat](https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
 | Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
 
+## 安装
+
+前置条件：Mac 上装好 [Cua Driver](https://github.com/trycua/cua)，并给它「辅助功能」和「屏幕录制」权限；agent 里能调用 Cua Driver 的工具（MCP 或 CLI）。
+
+用 [skills CLI](https://github.com/vercel-labs/skills)（需要 Node.js）：
+```shell
+npx skills add wousp112/wechat-bg-cua        # 装到当前项目
+npx skills add wousp112/wechat-bg-cua -g     # 装到用户目录，所有项目可用
+```
+
+手动安装：把 `skills/wechat-cua` 整个目录复制到 agent 的 skills 目录。
+```shell
+git clone https://github.com/wousp112/wechat-bg-cua.git
+cp -R wechat-bg-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
+cp -R wechat-bg-cua/skills/wechat-cua ~/.agents/skills/    # Codex 等读 ~/.agents/skills 的 agent
+```
+
+装好后对 agent 说「在微信里打开文件传输助手」这类话即可触发。操作手册在 [SKILL.md](skills/wechat-cua/SKILL.md)。
+
 ## 能做什么
 
 | 能力 | 条件 | 依据 |
@@ -29,15 +48,10 @@
 | 搜索 | ✅ 前台 | 微信在前台、光标在搜索框时，前台键盘输入进了搜索框；后台 `type_text` 进的是当前会话的输入框 |
 | 读消息 | ⚠️ 截图，可能是旧画面 | 微信在后台时窗口常常不重绘：后台打字后截图里输入框是空的，切到前台后字才出现 |
 
-## 获取wechat-bg-cua
-终端：
+## 状态检查
+每次操作前后看一眼状态（skill 会自动跑）：
 ```shell
-git clone https://github.com/wousp112/wechat-bg-cua.git
-cd wechat-bg-cua
-```
-每次操作前后看一眼状态：
-```shell
-$ scripts/wx_state.sh
+$ sh skills/wechat-cua/scripts/wx_state.sh
 20:25:14 pid=4242 dumps=6 front=Terminal
 ```
 四项依次是时间、微信 pid、崩溃文件数、前台程序。pid 变了或崩溃文件变多，立刻停下。

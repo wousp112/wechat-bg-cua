@@ -4,7 +4,7 @@
 
 ### Bug reports and pull requests are welcome
 
-Drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats, scroll chat history and type into the open chat, without taking the foreground, moving your mouse, or running a VM.
+This is an Agent Skill: once installed, agents such as Claude Code, Codex and Cursor drive WeChat for Mac **in the background on the host** with [Cua Driver](https://github.com/trycua/cua): open chats, scroll chat history and type into the open chat, without taking the foreground, moving your mouse, or running a VM.
 
 **Cua Driver**:
 [Get it here](https://github.com/trycua/cua)
@@ -19,6 +19,25 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 | WeChat | [![Wechat](https://img.shields.io/badge/WeChat-4.1.8-07c160?logo=wechat&logoColor=white)](https://mac.weixin.qq.com/) |
 | Cua Driver | [![Cua Driver](https://img.shields.io/badge/Cua%20Driver-MCP-black)](https://github.com/trycua/cua) |
 
+## Install
+
+Prerequisite: [Cua Driver](https://github.com/trycua/cua) installed on the Mac with Accessibility and Screen Recording granted, and its tools (MCP or CLI) available to your agent.
+
+With the [skills CLI](https://github.com/vercel-labs/skills) (needs Node.js):
+```shell
+npx skills add wousp112/wechat-bg-cua        # into the current project
+npx skills add wousp112/wechat-bg-cua -g     # into your user directory, for all projects
+```
+
+Manual: copy the whole `skills/wechat-cua` folder into your agent's skills folder.
+```shell
+git clone https://github.com/wousp112/wechat-bg-cua.git
+cp -R wechat-bg-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
+cp -R wechat-bg-cua/skills/wechat-cua ~/.agents/skills/    # Codex and other agents that read ~/.agents/skills
+```
+
+Then ask your agent something like "open File Transfer in WeChat". The playbook is [SKILL.md](skills/wechat-cua/SKILL.md).
+
 ## What it can do
 
 | Capability | Condition | Evidence |
@@ -29,15 +48,10 @@ Drive WeChat for Mac **in the background on the host** with [Cua Driver](https:/
 | Search | ✅ Foreground | With WeChat in front and the caret in the search box, foreground keystrokes went into the search box; background `type_text` went into the open chat's input box |
 | Read messages | ⚠️ Screenshot, may be stale | In the background WeChat often does not repaint: after background typing the screenshot showed an empty input box; the text appeared once WeChat came to the front |
 
-## Get wechat-bg-cua
-Terminal:
+## State check
+Check state before and after every action (the skill runs this itself):
 ```shell
-git clone https://github.com/wousp112/wechat-bg-cua.git
-cd wechat-bg-cua
-```
-Check state before and after every action:
-```shell
-$ scripts/wx_state.sh
+$ sh skills/wechat-cua/scripts/wx_state.sh
 20:25:14 pid=4242 dumps=6 front=Terminal
 ```
 The fields are time, WeChat pid, crash-dump count and frontmost app. If the pid changes or the dump count grows, stop.
