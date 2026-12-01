@@ -60,3 +60,65 @@ Before and after every action we recorded WeChat's pid, crash-dump count and fro
 Return was never pressed and nothing was sent; the box was cleared and checked empty after each test; the clipboard was restored. The pid and crash-dump count never changed.
 
 
+
+## 4. 读画面 / Reading the window (12-02 02:52–03:04)
+
+所有测试都在文件传输助手里，另一个程序的窗口完全盖住微信。「前台核对」= 随后把微信放到前台截图对比。
+All tests ran in File Transfer, with another app's window fully covering WeChat. "Foreground check" = bring WeChat forward and compare.
+
+| # | 做法 / Method | 结果 / Result |
+|---|---|---|
+| 1 | 后台 `type_text` 2 字，直接后台截图 / background type, plain background screenshot | 输入框为空（旧画面）/ Box empty (stale) |
+| 2 | `set_window_frame` 宽度 +1 再还原，截图 / resize by 1 pt and back | 仍是旧画面 / Still stale |
+| 3 | 窗口下移，底边露出约 40 点，截图 / move window so a strip is uncovered | 字出现了 / Text appears |
+| 4 | 保持露边，再打 2 字，截图 / stay uncovered, type again | 新字也出现，持续重绘 / Keeps repainting |
+| 5 | 挪回被盖住，再打 2 字，截图 / covered again, type | 旧画面 / Stale |
+| 6 | 只露 4 点，截图 / uncover only 4 pt | 字出现了 / Text appears |
+| 7 | 对照：被盖住时横移 16 点、仍完全被盖住，截图 / control: move 16 pt but stay fully covered | 旧画面 → 原因是「完全被挡住」，不是「窗口没动」/ Stale → full occlusion is the cause, not lack of movement |
+| 8 | `wx_uncover.py` 算出的位置，截图 / frame from `wx_uncover.py` | 字出现，列表里也出现了新到的消息 / Text and a newly arrived message appear |
+| 9 | 被盖住时后台上滚 5 格，露边截图，前台核对 / background scroll up 5 while covered, uncover, foreground check | 露边截图与前台截图逐像素比较，只有输入光标处 7×18 像素不同（光标闪烁）/ Pixel diff vs foreground: only a 7×18 px box at the caret |
+| 10 | 发出测试消息后露边截图，前台核对 / after the test send, uncover vs foreground | 同上，只有光标处不同 / Same, only the caret differs |
+| 11 | 会话列表，被盖住时后台下滚 5 格，露边截图 / session list, background scroll while covered | 列表滚动了；之前「列表后台滚不动」是看了旧画面 / List scrolled; the earlier "list won't scroll" came from stale frames |
+| 12 | `wx_ocr.sh`（Vision）识别露边截图 / OCR on an uncovered frame | 原始分辨率逐字正确，约 0.4 秒；缩到 700 宽时「测」识别成「測」/ Exact at native resolution (~0.4 s); one wrong glyph at 700 px |
+
+AX 树只有窗口按钮和菜单栏，没有聊天内容（与之前一致）。/ The AX tree still has only window buttons and the menu bar.
+
+观察（原因未查清）：发送测试消息之前，前台画面里的会话列表也缺少几条时间更早的消息；发送之后它们才出现。所以新画面只代表微信此刻显示的内容，不保证已和服务器同步。/ Observation (cause unknown): before the test send, even the foreground frame lacked a few earlier-timestamped messages in the session list; they appeared right after the send. A fresh frame shows what WeChat displays, not necessarily everything the server has.
+
+## 5. 发送 / Sending (12-02 02:58)
+
+文件传输助手，另一个程序在前台，窗口露边。新画面确认标题和空输入框 → 后台 `type_text` 一条测试消息 → 新画面确认文字 → 后台 `press_key return` **一次** → 新画面：输入框空、聊天区出现绿色气泡、会话排到列表顶部 → 前台核对一致。pid 和崩溃文件数不变。这是本仓库唯一一次发送。
+File Transfer, another app in front, window uncovered. Fresh frame showed the title and an empty box → background `type_text` → fresh frame showed the exact text → one background Return → fresh frame: box empty, green bubble, chat moved to the top → foreground check matched. pid and dump count unchanged. The only send in this repo.
+
+## 6. 粘贴文件和图片（未发送）/ Pasting files and images (not sent)
+
+| # | 剪贴板内容 / Clipboard | 后台 `cmd+v` 结果 / Result |
+|---|---|---|
+| 1 | `.txt` 文件 URL / file URL | 粘进的是文件里的文字，不是文件卡片 / Inserted the file's text, not a file card |
+| 2 | PNG 图片 / image | 图片出现在输入框里 / Image shown in the box |
+| 3 | `.zip` 文件 URL / file URL | 文件卡片（文件名 + 大小）/ File card with name and size |
+
+微信在后台时，Cua Driver 把 `cmd+v` 改走菜单「编辑 > 粘贴」（AX）。每次都用退格删掉，新画面确认为空；用户剪贴板先完整保存、用完还原，逐字节一致。
+With WeChat in the background, Cua Driver routes `cmd+v` through the Edit > Paste menu item (AX). Each paste was deleted and checked empty; the user's clipboard was saved in full and restored byte for byte.
+
+## 7. 搜索和菜单 / Search and menus
+
+| # | 做法 / Method | 结果 / Result |
+|---|---|---|
+| 1 | 有会话打开，微信在前台，后台点搜索框，前台键盘输入 / chat open, WeChat in front, background click on search, foreground keys | 进了搜索框，聊天输入框没有字；弹出窗口（layer 3）里后台点结果行打开了会话，弹出窗口关闭 / Went into the search box, chat box untouched; a background click on the popup row opened the chat |
+| 2 | 同上，但前台点搜索框 / same, foreground click | 被 Cua Driver 拒绝：屏幕上有系统授权弹窗（universalAccessAuthWarn）/ Refused by Cua Driver: a system consent prompt was on screen |
+| 3 | AX 菜单「编辑 > 搜索」，后台 / AX menu Edit > Search, background | 看不出变化，搜索框没有光标；没有接着打字 / No visible change; did not type after it |
+
+菜单栏里还有「显示 > 显示下一个未读会话」「显示下一个/上一个会话」「窗口 > 聊天/通讯录」，这次没测（会打开别的会话）。/ The menu bar also offers "Show next unread chat", "Show next/previous chat", "Window > Chats/Contacts"; untested here because they open other chats.
+
+## 8. 对照 WorkBuddy 的刷新做法 / WorkBuddy-style refresh (12-02 03:14)
+
+WorkBuddy 1.1.416 静态分析显示：它按 pid 发「App 已激活」和窗口焦点事件让后台 App 重绘，再轮询截图。用 Cua 的同类做法复现：
+Static analysis of WorkBuddy 1.1.416 shows it posts "app activated" and window-focus events to the pid so a background app repaints, then polls screenshots. Reproduced with Cua's equivalent:
+
+| # | 做法 / Method | 结果 / Result |
+|---|---|---|
+| 1 | 被完全挡住，后台打 2 字，后台点聊天标题栏空白处（窗口变活动），等 1.5 秒，截图 / fully covered, type, background click on blank title area (window becomes active), wait 1.5 s, screenshot | 旧画面 / Stale |
+| 2 | 随后露边截图 / then uncovered screenshot | 字在 / Text present |
+
+WorkBuddy 自己那两个私有事件没有复现（要绕开 Cua Driver 直接注入事件，开源 skill 不这样做）。/ WorkBuddy's two private events were not reproduced (that would mean injecting raw events outside Cua Driver, which this skill avoids).
