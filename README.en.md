@@ -160,16 +160,16 @@ run_steps({pid: 4242, window_id: 12345, delay_ms: 300, steps: [
 
 ## Compared with WorkBuddy
 
-Tencent's WorkBuddy computer-use plugin (MIT licensed) also drives WeChat in the background. The left column comes from static analysis of version 1.1.416 (symbols and disassembly; it was not run). The right column is what this repo measured. None of its code or prompts are copied here.
+Tencent's WorkBuddy computer-use plugin (MIT licensed) also drives WeChat in the background. The left column comes from static analysis of version 1.1.416 (symbols, imports and disassembly; it was not run; only confirmed items are listed). The right column is what this repo measured. None of its code or prompts are copied here.
 
 | Capability | WorkBuddy (static analysis) | This skill (measured) |
 | :--- | :--- | :--- |
-| Fresh frame | Posts fake "app activated" and window-focus events to the pid so WeChat thinks it is the active window, then screenshots until it redraws. Whether this refreshes a covered WeChat was not measured | Uncovered screenshot, pixel-identical to the foreground. Cua's equivalent "activate without raising" (background click on the blank title area; traffic lights turn colored) leaves a fully covered window stale |
-| Reading text | No OCR; screenshots go to a cloud model and the main agent never sees them | macOS's built-in Vision OCR; screenshots stay on the Mac |
+| Fresh frame | Captures by window number (`CGWindowListCreateImage`); first posts "app activated" and window-focus events to the pid, then screenshots until it redraws. Whether this works on a covered WeChat was not measured | Uncovered screenshot, pixel-identical to the foreground. Cua's equivalent "activate without raising" (background click on the blank title area; traffic lights turn colored) leaves a fully covered window stale |
+| Reading text | No OCR (Vision is not linked); in the default mode screenshots go only to a cloud model and the main agent never sees them | macOS's built-in Vision OCR; screenshots stay on the Mac |
 | Click | Posted to the pid with the target window number, pointer untouched; screenshots compared before and after | Cua background click, the same kind of approach; checked with a fresh frame |
 | Scroll | WeChat gets a plain pixel wheel posted to the pid after one mouse-move (not trackpad-style phased scrolling) | Cua background scroll, the same kind of approach; works in the chat area and the chat list |
 | Typing | AX value write or Unicode key events posted to the pid; the background path does not use the clipboard | Cua `type_text`, the same kind of approach; long text via the clipboard, restored in full afterwards |
-| Return to send | Return is marked "not verifiable"; likely brings the app forward briefly | One background Return sent the message; checked with a fresh frame |
+| Return to send | Return is flagged separately as "not verifiable" and takes another delivery path | One background Return sent the message; checked with a fresh frame |
 | Finding a contact | No dedicated tool; the cloud model directs "click search, type, click result" | Workflow 2: click in the list in the background, otherwise search in the foreground and click the popup result in the background |
 | Confirm before sending | Only in the prompt, not enforced in code | Also a skill rule the agent must follow; each message confirmed separately |
 

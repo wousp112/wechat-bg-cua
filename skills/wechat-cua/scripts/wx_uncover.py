@@ -96,7 +96,8 @@ def main():
         return 3 if shot else 0
 
     allw = cua("list_windows", {"on_screen_only": True})["windows"]
-    z = me.get("z_index")
+    # z_index is only comparable within one listing: read WeChat's from this one
+    z = next((w.get("z_index") for w in allw if w["window_id"] == me["window_id"]), None)
     above = [w["bounds"] for w in allw
              if w.get("layer") == 0 and w["window_id"] != me["window_id"]
              and z is not None and w.get("z_index") is not None and w["z_index"] > z]

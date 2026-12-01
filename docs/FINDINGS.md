@@ -83,12 +83,14 @@ All tests ran in File Transfer, with another app's window fully covering WeChat.
 
 AX 树只有窗口按钮和菜单栏，没有聊天内容（与之前一致）。/ The AX tree still has only window buttons and the menu bar.
 
-观察（原因未查清）：发送测试消息之前，前台画面里的会话列表也缺少几条时间更早的消息；发送之后它们才出现。所以新画面只代表微信此刻显示的内容，不保证已和服务器同步。/ Observation (cause unknown): before the test send, even the foreground frame lacked a few earlier-timestamped messages in the session list; they appeared right after the send. A fresh frame shows what WeChat displays, not necessarily everything the server has.
+注意：会话列表当时没有滚到顶部（置顶会话不在视野里），所以视野上方还有更新的会话。读新消息前要先把列表滚到顶部。/ Note: the chat list was not scrolled to the top (pinned chats were out of view), so newer chats sat above the view. Scroll the list to the top before checking for new messages.
+
+露边方法只在一台 Mac（单屏、Dock 在底部）、一个窗口布局下测过；露出的那条边落在 Dock 所在的横带里。/ Uncovering was tested on one Mac (single display, Dock at the bottom) with one window layout; the uncovered strip fell in the Dock band.
 
 ## 5. 发送 / Sending (12-02 02:58)
 
-文件传输助手，另一个程序在前台，窗口露边。新画面确认标题和空输入框 → 后台 `type_text` 一条测试消息 → 新画面确认文字 → 后台 `press_key return` **一次** → 新画面：输入框空、聊天区出现绿色气泡、会话排到列表顶部 → 前台核对一致。pid 和崩溃文件数不变。这是本仓库唯一一次发送。
-File Transfer, another app in front, window uncovered. Fresh frame showed the title and an empty box → background `type_text` → fresh frame showed the exact text → one background Return → fresh frame: box empty, green bubble, chat moved to the top → foreground check matched. pid and dump count unchanged. The only send in this repo.
+文件传输助手，另一个程序在前台，窗口露边。这次发送在 SKILL.md 工作流写成之前做的，会话事先已打开。新画面确认标题和空输入框 → 后台 `type_text` 一条测试消息 → 新画面确认文字 → 后台 `press_key return` **一次** → 新画面：输入框空、聊天区出现绿色气泡、会话排到列表顶部 → 前台核对一致。pid 和崩溃文件数不变。这是本仓库唯一一次发送。
+File Transfer, another app in front, window uncovered. This send was done before the SKILL.md workflows were written, with the chat already open. Fresh frame showed the title and an empty box → background `type_text` → fresh frame showed the exact text → one background Return → fresh frame: box empty, green bubble, chat moved to the top → foreground check matched. pid and dump count unchanged. The only send in this repo.
 
 ## 6. 粘贴文件和图片（未发送）/ Pasting files and images (not sent)
 
