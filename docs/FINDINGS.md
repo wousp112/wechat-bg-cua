@@ -124,3 +124,23 @@ Static analysis of WorkBuddy 1.1.416 shows it posts "app activated" and window-f
 | 2 | 随后露边截图 / then uncovered screenshot | 字在 / Text present |
 
 WorkBuddy 自己那两个私有事件没有复现（要绕开 Cua Driver 直接注入事件，开源 skill 不这样做）。/ WorkBuddy's two private events were not reproduced (that would mean injecting raw events outside Cua Driver, which this skill avoids).
+
+## 9. 纯后台复测和真鼠标 / Background-only retest and the real pointer (12-02 04:13–04:20)
+
+用户已允许设备控制（之前挡住前台点击的系统弹窗已消失）。全部在文件传输助手里，没有发送。
+The system consent prompt was gone. All in File Transfer; nothing sent.
+
+| # | 做法 / Method | 结果 / Result |
+|---|---|---|
+| 1 | 露边截图读标题和最近消息 / uncovered screenshot, title and latest messages | 通过；`front=` 始终是别的程序 / OK; WeChat never came to the front |
+| 2 | 后台 `type_text` 一句英文+中文，露边截图，22 次后台退格 / background type, check, 22 background deletes | 字进了输入框，删后为空 / Text in the box, empty after deleting |
+| 3 | 前台 `click` 搜索框 / foreground click on search | 不再被拒；返回信息写明 hardware pointer moved：**这就是真鼠标被拽走的原因** / No longer refused; the result says the hardware pointer moved: **this is what moved the user's pointer** |
+| 4 | 前台点击后前台键盘输入 / foreground keys after a foreground click | 一次进了搜索框并出现弹窗（几秒后 agent 的窗口抢回前台，弹窗消失）；一次进了聊天输入框 / Once into search with the popup (closed when the agent's own window took focus); once into the chat box |
+| 5 | 命令行 `cua-driver call click` / CLI click | 被拒 `screenshot_context_missing`，随后的前台键盘进了聊天输入框 / Refused; the following keys went into the chat box |
+| 6 | 没有会话打开，后台点搜索框 + 后台 `type_text` / no chat open, background click + background type | 一次字进了搜索框，一次没进；两次都没有结果弹窗 / Once into search, once not; never a result popup |
+| 7 | 第 6 行之后后台回车 / background Return after row 6 | 搜索框清空，什么也没打开 / Search box cleared, nothing opened |
+| 8 | 后台 `scroll`、后台 `click` 前后读指针位置 / pointer position around background scroll and click | 指针没有跳到事件坐标（读数小幅变化是用户自己在动鼠标）/ The pointer did not jump to the event point (small changes were the user moving it) |
+| 9 | 后台点已选中的行 → 右侧空白；再后台点一次 → 重新打开 / background click on the selected row, then again | 符合 SKILL.md 的描述 / As SKILL.md says |
+
+聊天输入框里误进的字都用后台退格删掉，露边截图确认为空。
+Stray text in the chat box was deleted with background deletes and checked empty.
