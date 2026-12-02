@@ -144,3 +144,25 @@ The system consent prompt was gone. All in File Transfer; nothing sent.
 
 聊天输入框里误进的字都用后台退格删掉，露边截图确认为空。
 Stray text in the chat box was deleted with background deletes and checked empty.
+
+## 10. 纯后台按名字找人 / Finding a chat by name in the background (12-02 13:05–13:17)
+
+开始时打开的是文件传输助手，输入框为空。主窗口全程处于露边位置，截图都是新画面。只搜、只打开文件传输助手，没有发送。
+File Transfer was open with an empty input box. The main window stayed in its uncovered position, so every screenshot was fresh. Only File Transfer was searched for or opened; nothing was sent.
+
+| # | 做法 / Method | 结果 / Result |
+|---|---|---|
+| 1 | 后台点左侧栏「通讯录」图标 / background click on the Contacts icon | 切到通讯录页（12-01 「没反应」的结论应是看了旧画面）/ Switched to Contacts (the earlier "no reaction" was most likely a stale frame) |
+| 2 | 通讯录页，后台点搜索框，后台 `type_text`「文件传输助手」/ Contacts page, background click on search, background type | 字进了搜索框，搜索框有绿框和光标；这一页没有聊天输入框 / Text in the search box, focus ring and caret; this page has no chat input box |
+| 3 | 第 2 行之后 `list_windows({pid})` / after row 2 | 没有结果弹窗；只多了一个屏幕右上角的 layer 8 小窗口（拍不到图，像是通知）/ No result popup; only a small layer-8 window at the top-right corner (not capturable; looks like a notification) |
+| 4 | 每字间隔 80 毫秒重打；后台下方向键；后台回车 / retype with 80 ms per key; background Down; background Return | 都没有结果弹窗，回车也没有打开任何东西 / No popup in any case; Return opened nothing |
+| 5 | 后台点「通讯录管理」/ background click on Manage Contacts | 打开一个普通窗口，没有到最前；窗口里的搜索框后台打字后，列表在窗口内过滤（文件传输助手不是联系人，结果为空）/ Opened a normal window, not frontmost; background typing in its search box filtered the list in place (File Transfer is not a contact, so empty) |
+| 6 | `wx_find.py 文件传输助手`：后台滚到顶，循环截图 + OCR + 滚 5 格 / background scroll to top, loop screenshot + OCR + scroll 5 | 第 4 屏找到，坐标落在那一行上 / Found on screen 4; the point is on the row |
+| 7 | 先后台点一次取消选中（右侧空白），再 `wx_find.py --open` ×2（一次从窗口被完全挡住开始）/ deselect, then `--open` twice (once starting fully covered) | 两次都打开了文件传输助手，OCR 标题一致；窗口挪回原处。前台监测（每 0.1 秒）全是别的程序 / Opened both times, title matched; window moved back. Front-app samples (every 0.1 s) never showed WeChat |
+| 8 | `wx_find.py` 找一个不存在的名字 ×2 / a name that does not exist, twice | 退出码 1，没有点击。第一次 14 屏就停了，结束时打开的会话变成了别人的，原因没查清（这次没有任何点击；期间前台程序从 Chrome 变成 Orca，一直不是微信）；第二次跑满 60 屏，会话没变 / Exit 1, no click. The first run stopped after 14 screens and ended with someone else's chat open, cause unknown (no click was sent; the frontmost app changed from Chrome to Orca and was never WeChat); the second ran all 60 screens and the open chat did not change |
+
+结论：微信自带搜索的结果弹窗只在微信是前台程序时出现；Cua 后台点击带来的「活动窗口」状态不够。普通窗口里的列表（会话列表、通讯录、通讯录管理）在后台能滚、能过滤、能点，所以按名字找人改用列表 + OCR。
+Conclusion: the search result popup appears only while WeChat is the frontmost app; the "active window" state from a Cua background click is not enough. Lists in normal windows (chats, contacts, Manage Contacts) scroll, filter and take clicks in the background, so finding by name now uses the list plus OCR.
+
+没测：通讯录资料卡上的「发消息」（会打开别人的聊天）；菜单「文件 > 发起会话」打开的选人窗口（选错会建群）。
+Untested: the "Message" button on a contact's profile card (it would open someone else's chat); the picker from File > New Chat (a wrong pick can create a group).

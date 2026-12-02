@@ -48,7 +48,8 @@ Then ask your agent something like "open File Transfer in WeChat". The playbook 
 | Type or paste into the open chat | ✅ Background | `type_text` and paste both went into the open chat's input box |
 | Send | ✅ Background, after you confirm | One test message sent in File Transfer: one Return, bubble appeared, foreground check matched |
 | Send a file or image | ⚠️ Tested up to the input box | An image and a zip file were pasted into the box; not sent |
-| Search | ✅ Foreground for a few seconds | The search box only takes foreground keystrokes; background `type_text` goes into the open chat's input box |
+| Find by name and open | ✅ Background | `wx_find.py`: background-scrolls the left list and OCRs it, clicks only on an exact name match. Opened File Transfer 3 times out of 3; another app stayed frontmost throughout |
+| WeChat's own search | ⚠️ Foreground only | Background-typed text reaches the search box, but the result popup appears only while WeChat is the frontmost app |
 
 ## Reading messages: why screenshots go stale and how to get a fresh one
 
@@ -78,14 +79,14 @@ The accessibility tree has only the window buttons and the menu bar, no chat con
 Each workflow in [SKILL.md](skills/wechat-cua/SKILL.md) lists the steps, the Cua Driver calls and how to verify:
 
 1. Confirm the open chat
-2. Find a person or group and open it (click in the list; otherwise search)
+2. Find a person or group by name and open it (background list scroll + OCR; switch to Contacts for people not in the chat list)
 3. Check for new messages (read the list only; opening a chat clears its unread badge)
 4. Read the last N messages and summarize (scroll a screen, OCR a screen, de-duplicate)
 5. Draft a reply and send it after you confirm (one Return, then verify)
 6. Send a file or image (clipboard paste; your clipboard is saved in full and restored)
 7. Work across several chats (confirm each one, stop on the first error)
 
-Plus a recovery table: stale frames, text in the wrong chat, a click that did not land, no or duplicate search results, popups, logouts.
+Plus a recovery table: stale frames, text in the wrong chat, a click that did not land, name not found or duplicated, popups, logouts.
 
 ## Common problems and how this skill handles them
 
@@ -97,7 +98,7 @@ From issues on wxauto, pywechat, WeChatFerry and WeChat-MCP on GitHub, and discu
 | Message sent to the wrong person | Reads the chat title from a fresh frame and matches it exactly before typing; shows you the title and text before sending |
 | New messages not visible, stale screenshots | Uncovered screenshots, see above |
 | WeChat 4.x on Mac exposes no UI structure | Does not rely on the accessibility tree; uses screenshots plus system OCR |
-| Steals the mouse or the foreground | Everything except search runs in the background; the real pointer never moves |
+| Steals the mouse or the foreground | Everything runs in the background and the real pointer never moves; only WeChat's own search needs the foreground, and the skill does not use it by default |
 | Two contacts with the same name | Stops and asks you |
 | Popups in the way | Finds popup windows with `list_windows` and handles them separately |
 | Input method drops characters | `type_text` types Chinese directly (a full sentence came out exact); long text goes through the clipboard |
@@ -137,16 +138,14 @@ press_key({pid: 4242, window_id: 12345, key: "return"})
 set_window_frame({pid: 4242, window_id: 12345, x: 529, y: 131, width: 914, height: 638})
 ```
 
-**Search and open a chat**: the search box only takes foreground keystrokes.
+**Find a chat by name and open it** (background, no search box):
 
-```js
-bring_to_front({pid: 4242, window_id: 12345})
-run_steps({pid: 4242, window_id: 12345, delay_ms: 300, steps: [
-  {tool: "click", args: {x: 140, y: 18, delivery_mode: "background"}},  // search box
-  {tool: "type_text", args: {text: "File Transfer", delivery_mode: "foreground", delay_ms: 30}}
-]})
-// Results open in a separate popup window: find it with list_windows, screenshot it, background-click the result row
+```shell
+python3 skills/wechat-cua/scripts/wx_find.py "文件传输助手" --open
+# {"found": true, "matches": [{"text": "文件传输助手", "x": 274, "y": 781}], "screens": 4, "title": "文件传输助手", "title_ok": true}
 ```
+
+Why not WeChat's own search box: background-typed text reaches it, but the result popup appears only while WeChat is the frontmost app, and background arrow keys or Return do not open a result.
 
 ## How it works
 
@@ -156,7 +155,7 @@ run_steps({pid: 4242, window_id: 12345, delay_ms: 300, steps: [
 1. Make WeChat believe its window is active without raising it (the traffic-light buttons turn from grey to colored).
 2. Post the mouse events straight to WeChat's process (`SLEventPostToPid`), not through the real pointer, so your mouse does not move.
 
-**Why typing goes to the open chat.** Likely cause: keys posted to the process are handed to the open chat's input box, wherever the caret is. Foreground keystrokes take the normal system path to the control that has focus, so they reach the search box.
+**Why typing goes to the open chat.** Likely cause: while a chat is open, keys posted to the process are handed to that chat's input box, wherever the caret is. On the Contacts page (no chat input box), background-typed text went into the search box. Foreground keystrokes take the normal system path to the control that has focus, so they reach the search box.
 
 ## Compared with WorkBuddy
 
@@ -170,7 +169,7 @@ Tencent's WorkBuddy computer-use plugin (MIT licensed) also drives WeChat in the
 | Scroll | WeChat gets a plain pixel wheel posted to the pid after one mouse-move (not trackpad-style phased scrolling) | Cua background scroll, the same kind of approach; works in the chat area and the chat list |
 | Typing | AX value write or Unicode key events posted to the pid; the background path does not use the clipboard | Cua `type_text`, the same kind of approach; long text via the clipboard, restored in full afterwards |
 | Return to send | Return is flagged separately as "not verifiable" and takes another delivery path | One background Return sent the message; checked with a fresh frame |
-| Finding a contact | No dedicated tool; the cloud model directs "click search, type, click result" | Workflow 2: click in the list in the background, otherwise search in the foreground and click the popup result in the background |
+| Finding a contact | No dedicated tool; the cloud model directs "click search, type, click result" | Workflow 2: background list scroll + OCR, background click only on an exact name match |
 | Confirm before sending | Only in the prompt, not enforced in code | Also a skill rule the agent must follow; each message confirmed separately |
 
 ## Why you don't need a VM
@@ -180,10 +179,10 @@ The other approach puts WeChat inside a macOS VM (Tart) and lets the agent take 
 | | Host (this repo) | VM + VNC |
 | :--- | :--- | :--- |
 | Resources | Nothing extra | A VM (the source uses 4 cores / 8 GB) |
-| Disruption | Reading, clicks, scrolling and typing run in the background; search brings WeChat forward for a few seconds | Fully isolated; the host is untouched |
+| Disruption | Reading, finding chats, clicks, scrolling and typing run in the background | Fully isolated; the host is untouched |
 | Login | Your everyday WeChat | One account, one desktop login: signing in inside the VM logs the host out |
 | Scrolling | Background, 10 notches at a time | Works but slowly: the source says one notch is about 1 px |
-| Typing | Background into the open chat; search with foreground keys | Pastes Chinese from the clipboard |
+| Typing | Background into the open chat | Pastes Chinese from the clipboard |
 
 For everyday use the host is lighter: no extra VM, no second login. To fully isolate your everyday WeChat, use a VM.
 
