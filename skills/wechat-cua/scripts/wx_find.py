@@ -10,6 +10,8 @@ two screens in a row are the same.
   wx_find.py NAME           find only; print the row's position
   wx_find.py NAME --open    also click the row (background), then read the
                             chat title from a fresh screenshot
+  --ime-timeout SECONDS     longest wait for the user to stop typing before
+                            each scroll or click (default 120)
 
 To search contacts instead of chats, click the Contacts icon in WeChat's
 sidebar first (a background click works). In the contacts list, --open shows
@@ -23,7 +25,15 @@ window is moved to show a strip (see wx_uncover.py) and moved back at the end.
 Output (JSON): found, matches [{text, x, y}], screens, and with --open: title,
 title_ok. x, y are pixels of a native-resolution screenshot of the main window.
 Exit codes: 0 found, 1 not found, 2 usage, 3 no fresh frame possible,
-4 more than one exact match (ask the user which one; nothing was clicked).
+4 more than one exact match (ask the user which one; nothing was clicked),
+5 the user kept typing or dictating with the input method for longer than
+--ime-timeout seconds (default 120); the window is moved back, nothing more
+is sent, and the output has error "user_typing" with the reasons.
+
+Before every scroll and click it waits until the user is not typing or
+dictating (ime_busy.py: no key press for 3 s, no input method window on
+screen, input method not recording). A background click or key can end the
+user's input method session in the front app.
 
 Needs: macOS, the `cua-driver` CLI on PATH, stock python3, wx_ocr.sh and
 wx_uncover.py next to this file.
@@ -36,6 +46,8 @@ import sys
 import tempfile
 import time
 
+import ime_busy
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SESSION = "wxfind"
 # Left list in window points (WeChat 4.1.8): sidebar icons end near x=60,
@@ -47,7 +59,31 @@ TIME_TAIL = re.compile(r"[\s•·.]*(\d{1,2}[:：]\d{2}|昨天|前天|星期.|\d
 KEEP = re.compile(r"[^0-9A-Za-z㐀-鿿]")
 
 
+IME_TIMEOUT = 120.0
+
+
+class UserTyping(Exception):
+    pass
+
+
+def wait_ime(timeout=None):
+    """Block until the user is not typing or dictating; raise UserTyping on timeout."""
+    deadline = time.time() + (IME_TIMEOUT if timeout is None else timeout)
+    while True:
+        st = ime_busy.status("DoubaoIme", 3.0, 8.0)
+        if not st["busy"]:
+            time.sleep(0.5)  # a pause between two words is not the end of the input
+            st = ime_busy.status("DoubaoIme", 3.0, 8.0)
+            if not st["busy"]:
+                return
+        if time.time() > deadline:
+            raise UserTyping(st["reasons"])
+        time.sleep(0.25)
+
+
 def cua(tool, args):
+    if tool in ("scroll", "click"):
+        wait_ime()
     args = dict(args, session=SESSION)
     out = subprocess.run(["cua-driver", "call", tool, json.dumps(args)],
                          capture_output=True, text=True, check=True).stdout
@@ -76,9 +112,18 @@ def ocr(path, box):
 
 
 def main():
+    global IME_TIMEOUT
     args = sys.argv[1:]
     do_open = "--open" in args
     args = [a for a in args if a != "--open"]
+    if "--ime-timeout" in args:
+        i = args.index("--ime-timeout")
+        try:
+            IME_TIMEOUT = float(args[i + 1])
+        except (IndexError, ValueError):
+            print(__doc__)
+            return 2
+        del args[i:i + 2]
     if len(args) != 1:
         print(__doc__)
         return 2
@@ -142,6 +187,11 @@ def main():
             res["title"] = title
             # group titles may carry a member count, e.g. "Name(25)"
             res["title_ok"] = norm(re.sub(r"[（(]\d+[)）]$", "", title)) == target
+    except UserTyping as e:
+        res.update(error="user_typing", reasons=list(e.args[0]),
+                   note="the user kept typing or dictating; nothing more was sent")
+        print(json.dumps(res, ensure_ascii=False))
+        return 5
     finally:
         if moved:
             o = geo["original"]
