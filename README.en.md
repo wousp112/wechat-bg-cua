@@ -48,7 +48,7 @@ Then ask your agent something like "open File Transfer in WeChat". The playbook 
 | Type or paste into the open chat | ✅ Background | `type_text` and paste both went into the open chat's input box |
 | Send | ✅ Background, after you confirm | One test message sent in File Transfer: one Return, bubble appeared, foreground check matched |
 | Send a file or image | ⚠️ Tested up to the input box | An image and a zip file were pasted into the box; not sent |
-| Find by name and open | ✅ Background | `wx_find.py`: background-scrolls the left list and OCRs it, clicks only on an exact name match. Opened File Transfer 3 times out of 3; another app stayed frontmost throughout |
+| Find by name and open | ✅ Background | `wx_find.py`: background-scrolls the left list and OCRs it, clicks only on an exact name match. Opened File Transfer 3 times out of 3; WeChat never became the frontmost app |
 | WeChat's own search | ⚠️ Foreground only | Background-typed text reaches the search box, but the result popup appears only while WeChat is the frontmost app |
 
 ## Reading messages: why screenshots go stale and how to get a fresh one
