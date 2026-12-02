@@ -78,7 +78,8 @@ K_W, K_H = cfstr("Width"), cfstr("Height")
 
 def keyboard_idle():
     # kCGEventSourceStateHIDSystemState=1; kCGEventKeyDown=10, kCGEventFlagsChanged=12.
-    # Counts real key presses only. Keys a Cua Driver posts to one pid do not reset it.
+    # Meant to count the user's own key presses. Whether keys a Cua Driver posts to one pid
+    # also reset it has not been tested.
     return min(cg.CGEventSourceSecondsSinceLastEventType(1, 10),
                cg.CGEventSourceSecondsSinceLastEventType(1, 12))
 

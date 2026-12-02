@@ -168,3 +168,28 @@ Conclusion: the search result popup appears only while WeChat is the frontmost a
 
 没测：通讯录资料卡上的「发消息」（会打开别人的聊天）；菜单「文件 > 发起会话」打开的选人窗口（选错会建群）。
 Untested: the "Message" button on a contact's profile card (it would open someone else's chat); the picker from File > New Chat (a wrong pick can create a group).
+
+## 11. 不打断用户的输入法 / Not interrupting the user's input method (12-02 13:10–13:23)
+
+起因：用户在前台用豆包输入法打字或语音时，agent 在后台点了一下别的 App，用户的输入停了。下面分三类写：实测过的、只来自 Cua 文档的、还没测的。
+Background: while the user was typing or dictating with the Doubao input method in the front app, an agent clicked another app in the background and the user's input stopped. Results are split into measured, from the Cua docs only, and not run.
+
+方法：一个小监视程序（`tools/focusmon.swift`）每 4 毫秒采样前台程序、系统焦点程序、前台程序的焦点窗口和焦点元素、目标 App 的焦点窗口、当前输入源，并订阅 NSWorkspace 激活通知、AX 焦点通知和输入源分布式通知。目标是 TextEdit 里一个只写着 probe 的测试文档。
+Method: a small monitor (`tools/focusmon.swift`) samples every 4 ms the frontmost app, the system focused app, the front app's focused window and element, the target app's focused window and the current input source, and listens to NSWorkspace activation, AX focus and input-source notifications. The target was a TextEdit test document containing only "probe".
+
+**实测 / Measured**
+
+| # | 动作 / Action | 结果 / Result |
+|---|---|---|
+| 1 | 后台 `set_value` 写 TextEdit 文本框 / background `set_value` on the TextEdit text area | 没有激活通知，前台程序和输入源不变，TextEdit 的焦点窗口不变（1 次）。返回信息说它补发了一次空格加退格 / No activation, frontmost app and input source unchanged, TextEdit's focused window unchanged (1 sample). The result says it also sent a space and a backspace |
+| 2 | 对 TextEdit 标题栏的全屏按钮做 AX press（本想测一个无害按钮，选错了）/ AX press on TextEdit's full-screen title-bar button (meant to be a harmless button; wrong pick) | TextEdit 进了全屏，开了一个新桌面，成了前台程序约 4 秒，之后又闪了一次；用户的屏幕被切走。之后用退出 TextEdit 清掉那个桌面，所有界面实验停止 / TextEdit went full screen on a new Space and was frontmost for about 4 s, then flashed again; the user's screen was switched away. TextEdit was quit to remove the Space and all UI experiments stopped |
+| 3 | 被动观察用户语音输入（没有任何操作）/ passive observation while the user dictated (no actions) | 豆包有一个 118×32、layer 3 的窗口在屏幕上，同时豆包在用麦克风；这期间键盘可以 30 多秒没有按键。结束时先有一次按键，1–2 秒后窗口消失、录音停止。看到 3 次，规律相同 / Doubao showed a 118×32 layer-3 window on screen while recording from the microphone; the keyboard could stay idle for over 30 s. Each session ended with a key press, then the window and recording stopped within 1–2 s. Seen 3 times, same pattern |
+
+**只来自 Cua 文档 / From the Cua docs only**：后台像素点击先给目标窗口发 focus-without-raise 记录，目标窗口成为它那个 App 的 key 窗口；带 `window_id` 的 `type_text`、`press_key`、`hotkey` 会临时把目标窗口设成 key 再交还；`drag` 同样。文档说用户前台窗口保持 key，没有提输入法。
+Background pixel clicks send a focus-without-raise record first and the target window becomes key within its app; `type_text`, `press_key`, `hotkey` with `window_id`, and `drag`, make the window key and hand it back. The docs say the user's front window stays key; they say nothing about input methods.
+
+**没测 / Not run**：后台像素点击、`scroll`、`type_text`、`press_key` 对焦点信号的影响（第 2 行之后按要求停止了所有界面操作）；任何一种动作是否真的让豆包停下；打拼音时候选框是否也被 `ime_busy.py` 判为忙。
+Not run: the effect of background pixel click, `scroll`, `type_text` and `press_key` on the focus signals (all UI work stopped after row 2); whether any action actually stops Doubao; whether the pinyin candidate window also reads as busy.
+
+做法：`scripts/ime_busy.py` 把第 3 行的信号做成检查（最近 3 秒有按键，或豆包有窗口在屏幕上，或豆包在录音，就算忙），SKILL.md 硬规则 8 要求会动键盘焦点的动作先 `--wait`。这个办法不依赖上面推测的原因是否成立。
+Mitigation: `scripts/ime_busy.py` turns row 3 into a check (busy if a key was pressed in the last 3 s, a Doubao window is on screen, or Doubao is recording), and hard rule 8 in SKILL.md makes every focus-touching action wait for it. It works whether or not the suspected cause is right.
