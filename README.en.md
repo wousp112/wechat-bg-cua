@@ -1,6 +1,6 @@
 [中文](README.md) | English
 
-# wechat-bg-cua  (for WeChat for Mac 4.1.8)
+# wechat-cua  (for WeChat for Mac 4.1.8)
 
 ### Bug reports and pull requests are welcome
 
@@ -25,15 +25,15 @@ Prerequisite: [Cua Driver](https://github.com/trycua/cua) installed on the Mac w
 
 With the [skills CLI](https://github.com/vercel-labs/skills) (needs Node.js):
 ```shell
-npx skills add wousp112/wechat-bg-cua        # into the current project
-npx skills add wousp112/wechat-bg-cua -g     # into your user directory, for all projects
+npx skills add wousp112/wechat-cua        # into the current project
+npx skills add wousp112/wechat-cua -g     # into your user directory, for all projects
 ```
 
 Manual: copy the whole `skills/wechat-cua` folder into your agent's skills folder.
 ```shell
-git clone https://github.com/wousp112/wechat-bg-cua.git
-cp -R wechat-bg-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
-cp -R wechat-bg-cua/skills/wechat-cua ~/.agents/skills/    # Codex and other agents that read ~/.agents/skills
+git clone https://github.com/wousp112/wechat-cua.git
+cp -R wechat-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
+cp -R wechat-cua/skills/wechat-cua ~/.agents/skills/    # Codex and other agents that read ~/.agents/skills
 ```
 
 Then ask your agent something like "open File Transfer in WeChat". The playbook is [SKILL.md](skills/wechat-cua/SKILL.md).
@@ -206,7 +206,7 @@ A: No. This repo targets WeChat for Mac 4.1.8 only.
 
 ## Contact
 
-Questions or new findings: open an [Issue](https://github.com/wousp112/wechat-bg-cua/issues).
+Questions or new findings: open an [Issue](https://github.com/wousp112/wechat-cua/issues).
 
 ## Finally
 If this helps you, please give it a Star. If you are researching the same problem, switch Unwatch to Watching (top right) to get notified when the findings are updated. Thank you!

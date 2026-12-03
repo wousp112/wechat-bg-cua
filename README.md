@@ -1,6 +1,6 @@
 中文 | [English](README.en.md)
 
-# wechat-bg-cua  （适用 Mac 微信 4.1.8）
+# wechat-cua  （适用 Mac 微信 4.1.8）
 
 ### 欢迎指出bug，欢迎pull requests
 
@@ -25,15 +25,15 @@
 
 用 [skills CLI](https://github.com/vercel-labs/skills)（需要 Node.js）：
 ```shell
-npx skills add wousp112/wechat-bg-cua        # 装到当前项目
-npx skills add wousp112/wechat-bg-cua -g     # 装到用户目录，所有项目可用
+npx skills add wousp112/wechat-cua        # 装到当前项目
+npx skills add wousp112/wechat-cua -g     # 装到用户目录，所有项目可用
 ```
 
 手动安装：把 `skills/wechat-cua` 整个目录复制到 agent 的 skills 目录。
 ```shell
-git clone https://github.com/wousp112/wechat-bg-cua.git
-cp -R wechat-bg-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
-cp -R wechat-bg-cua/skills/wechat-cua ~/.agents/skills/    # Codex 等读 ~/.agents/skills 的 agent
+git clone https://github.com/wousp112/wechat-cua.git
+cp -R wechat-cua/skills/wechat-cua ~/.claude/skills/    # Claude Code
+cp -R wechat-cua/skills/wechat-cua ~/.agents/skills/    # Codex 等读 ~/.agents/skills 的 agent
 ```
 
 装好后对 agent 说「在微信里打开文件传输助手」这类话即可触发。操作手册在 [SKILL.md](skills/wechat-cua/SKILL.md)。
@@ -206,7 +206,7 @@ A：不能。本仓库只针对 Mac 微信 4.1.8。
 
 ## 交流
 
-有问题或新发现，欢迎提 [Issue](https://github.com/wousp112/wechat-bg-cua/issues)。
+有问题或新发现，欢迎提 [Issue](https://github.com/wousp112/wechat-cua/issues)。
 
 ## 最后
 如果对您有帮助，希望可以帮忙点个Star，如果您正在研究同样的问题，可以将右上角的 Unwatch 点为 Watching，以便在我更新实验结论后及时收到通知，感谢您的支持！
